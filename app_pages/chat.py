@@ -40,7 +40,7 @@ def chat_error_message(error: Exception) -> str:
         return "The AI account can't use this model (no access or no credit). Pick another model in Settings."
     if "Connection" in name or "Timeout" in name:
         return "Could not reach the AI provider. Check the internet connection, or that the local model server is running."
-    return f"SentinelDesk could not complete the chat request ({name}). Your local documents were not changed."
+    return f"FraudShield could not complete the chat request ({name}). Your local documents were not changed."
 
 st.session_state.setdefault("chat_messages", [])
 st.session_state.setdefault("chat_thread_id", str(uuid.uuid4()))
@@ -59,7 +59,7 @@ if provider_keys:
     use_ai = st.checkbox(
         "Allow relevant local excerpts to be sent to the selected AI provider",
         value=False,
-        help="When unchecked, SentinelDesk only runs local keyword retrieval and displays matching excerpts.",
+        help="When unchecked, FraudShield only runs local keyword retrieval and displays matching excerpts.",
     )
     with st.expander("Chat preferences", icon=":material/tune:", expanded=False):
         model_choices = [
@@ -180,7 +180,7 @@ if pending_approval:
     with st.container(border=True):
         st.subheader("External action approval", icon=":material/approval:")
         st.warning(
-            "Review this proposed action. SentinelDesk will not send or execute it."
+            "Review this proposed action. FraudShield will not send or execute it."
         )
         st.markdown(f"**Type:** {pending_approval.get('action_type', 'Action')}")
         st.markdown(f"**Recipient:** {pending_approval.get('recipient', 'Not specified')}")

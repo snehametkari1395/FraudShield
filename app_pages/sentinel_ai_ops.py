@@ -29,7 +29,7 @@ header, button = st.columns([4, 1], vertical_alignment="bottom")
 with header:
     page_header(
         "AI Ops",
-        "How well SentinelDesk spots scams, measured on a labelled test set and on real use.",
+        "How well FraudShield spots scams, measured on a labelled test set and on real use.",
     )
 with button:
     save_run = st.button("Run and save", icon=":material/play_arrow:", type="primary", width="stretch")
@@ -48,7 +48,7 @@ which = st.segmented_control(
 if which == "practice":
     st.info(
         f"Practice set ({PRACTICE_VERSION}): the detection rules were improved while looking at these "
-        "messages, so its numbers are optimistic. Judge SentinelDesk by the test set.",
+        "messages, so its numbers are optimistic. Judge FraudShield by the test set.",
         icon=":material/school:",
     )
 else:
@@ -99,7 +99,7 @@ chart_column, matrix_column = st.columns([3, 2])
 with chart_column, st.container(border=True, height="stretch"):
     st.subheader("Catch rate vs false alarms", anchor=False)
     st.caption(
-        f"Each point is a different cut-off score. SentinelDesk warns at {THRESHOLD}: lower catches "
+        f"Each point is a different cut-off score. FraudShield warns at {THRESHOLD}: lower catches "
         "more scams but cries wolf more often."
     )
     sweep = pd.DataFrame(result["sweep"])

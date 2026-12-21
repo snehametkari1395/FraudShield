@@ -95,7 +95,7 @@ with results_tab:
         if action_columns[0].button("End test", icon=":material/stop_circle:", width="stretch"):
             set_simulation_status(simulation.id, "Completed", current_user)
             st.rerun()
-        st.caption("While the test runs, clicks on the training link and reports through SentinelDesk are counted.")
+        st.caption("While the test runs, clicks on the training link and reports through FraudShield are counted.")
     else:
         st.caption("This test has ended. Results are final.")
 
@@ -153,7 +153,7 @@ with results_tab:
 
     with st.expander("Messages to send", icon=":material/outgoing_mail:"):
         st.caption(
-            "SentinelDesk doesn't send email itself. Send each message from your mail system, "
+            "FraudShield doesn't send email itself. Send each message from your mail system, "
             f"and make sure staff can reach {SENTINEL_PUBLIC_URL} so the training link works."
         )
         for target in targets:

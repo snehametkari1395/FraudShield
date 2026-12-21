@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 
 from app.config import CHAT_MODEL, IMAGE_MODEL, OPENAI_API_KEY, VISION_MODEL, VOICE_MODEL
 from app.db import initialize_database
@@ -52,7 +52,7 @@ from app.services.production_adapters import (
 from app.services.sentinel_evaluation import run_sentinel_evaluation
 from app.services.sentinel_simulations import record_simulation_click, training_page_html
 
-app = FastAPI(title="SentinelDesk API", version="0.1.0")
+app = FastAPI(title="FraudShield API", version="0.1.0")
 
 RATE_LIMITS: dict[str, list[float]] = defaultdict(list)
 
@@ -367,6 +367,46 @@ def create_security_report(report: dict):
     }
 
 
+MAX_FIELD = {"subject": 500, "sender": 320, "reply_to": 320, "body": 100_000, "raw_headers": 50_000}
+
+
+@app.post("/sentinel/investigations/stream")
+def stream_security_investigation(report: dict):
+    """Run the investigation and send each step to the browser as it happens (Server-Sent Events).
+
+    Events: "start" (a check began), "step" (its finding: plain sentence, status, tool,
+    raw result, time taken), "done" (verdict, report id, the step that mattered most),
+    or "error". Every event has "position" and "total" for a progress bar.
+    """
+    import json
+
+    from app.services.sentinel_agents import stream_investigation
+
+    state = {key: str(report.get(key, ""))[:limit] for key, limit in MAX_FIELD.items()}
+    state.update(
+        reporter_name=str(report.get("reporter_name", ""))[:120],
+        department=str(report.get("department", "General"))[:100],
+        report_type=str(report.get("report_type", "Email"))[:40],
+        eml_attachment_data=[],
+    )
+    if not (state["body"].strip() or state["subject"].strip()):
+        raise HTTPException(status_code=422, detail="Send a subject or body to check.")
+
+    def events():
+        try:
+            for event in stream_investigation(state):
+                yield f"event: {event['type']}\ndata: {json.dumps(event, default=str)}\n\n"
+        except Exception as error:  # noqa: BLE001 - tell the browser instead of cutting the stream
+            payload = json.dumps({"type": "error", "message": f"The investigation stopped ({error.__class__.__name__})."})
+            yield f"event: error\ndata: {payload}\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @app.get("/sentinel/campaigns")
 def sentinel_campaigns():
     return [
@@ -512,7 +552,7 @@ def sentinel_push_adapter(request: dict):
         return {"sent": False, "reason": "subscription is required"}
     return send_browser_push(
         subscription,
-        str(request.get("title", "SentinelDesk alert")),
+        str(request.get("title", "FraudShield alert")),
         str(request.get("body", "")),
     )
 

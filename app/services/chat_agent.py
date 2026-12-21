@@ -53,7 +53,7 @@ from app.services.sentinel_workflows import (
 )
 
 
-SYSTEM_PROMPT = """You are the SentinelDesk security copilot, a careful assistant for staff,
+SYSTEM_PROMPT = """You are the FraudShield security copilot, a careful assistant for staff,
 finance teams, and security analysts. You help with suspicious messages,
 links, invoices, supplier payment details, saved documents, and deadlines.
 Use the available tools to retrieve evidence before making claims about the user's

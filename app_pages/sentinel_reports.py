@@ -12,6 +12,7 @@ from app.services.sentinel import (
     update_report_verdict,
 )
 from app.services.sentinel_agents import stream_investigation
+from app.ui.investigation_stepper import LiveStepper, steps_by_agent, why_link
 from app.services.threat_classifier import THREAT_TYPES, UNCLASSIFIED, label_for
 from app.services.sentinel_workflows import (
     REPORT_STATUSES,
@@ -25,15 +26,6 @@ current_user = st.session_state.authenticated_user
 is_analyst = current_user.role in {"Admin", "Security analyst"}
 RISK_COLORS = {"high": "red", "medium": "orange", "low": "green"}
 DEPARTMENTS = ["Administration", "Radiology", "Nursing", "Finance", "IT", "General"]
-AGENTS = [
-    ("sender", "Sender agent", "SPF, DKIM, DMARC, reply-to, lookalike sender"),
-    ("links", "Domain & link agent", "Lookalike domains, raw IP links, known bad links"),
-    ("attachments", "Attachment agent", "File type and hash, never opened"),
-    ("language", "Language agent", "Urgency, threats, password and payment requests"),
-    ("scam_type", "Scam-type agent", "Which known scam it looks like"),
-    ("verdict", "Verdict agent", "Combines the evidence into a risk score"),
-    ("campaign", "Memory agent", "Past reports, known senders, campaigns"),
-]
 PASTE_EXAMPLE = (
     "From: IT Service Desk <support@hospltal-berlin.de>\n"
     "Subject: ACTION REQUIRED: Your password expires today\n\n"
@@ -58,15 +50,6 @@ def clicked_guidance():
     st.info("You're not in trouble. Reporting fast is the most helpful thing you can do.", icon=":material/favorite:")
 
 
-def status_text(step: dict | None) -> str:
-    if step is None:
-        return ":gray[Waiting]"
-    color = "red" if step["flagged"] else "green"
-    if step["agent"] == "verdict" and not step["flagged"]:
-        color = "green"
-    return f":{color}[**{step['short']}**]"
-
-
 def show_result(result: dict) -> None:
     verdict = result["verdict"]
     report = get_security_report(verdict["report_id"])
@@ -76,6 +59,8 @@ def show_result(result: dict) -> None:
     banner = {"high": st.error, "medium": st.warning, "low": st.success}[level]
     title = f"**{verdict['verdict']} · {label_for(threat_key)}**"
     banner(f"{title}  \nRisk {verdict['score']}/100 · report #{verdict['report_id']}", icon=":material/gpp_bad:" if level != "low" else ":material/verified_user:")
+    if level != "low":
+        why_link(verdict)
     with st.container(horizontal=True):
         for technique in (report.mitre_techniques if report else []):
             st.badge(f"MITRE {technique}", color="gray")
@@ -150,15 +135,20 @@ with tabs[0]:
                 clicked_guidance()
 
     with right, st.container(border=True, height="stretch"):
-        st.subheader("Agents at work", anchor=False)
-        st.caption("Facts come from code checks. The AI only classifies and explains.")
-        previous = {step["agent"]: step for step in (st.session_state.get("last_investigation") or {}).get("steps", [])}
-        placeholders = {}
-        for agent, name, description in AGENTS:
-            row = st.columns([3, 2], vertical_alignment="center")
-            row[0].markdown(f"**{name}**  \n:gray[{description}]")
-            placeholders[agent] = row[1].empty()
-            placeholders[agent].markdown(status_text(previous.get(agent)))
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.subheader("Checks", anchor=False, width="stretch")
+            if is_analyst:
+                view_mode = st.segmented_control(
+                    "View", ["Simple", "Expert"], default="Expert", required=True,
+                    key="stepper_mode", label_visibility="collapsed",
+                )
+            else:
+                view_mode = "Simple"
+        st.caption("Links are never opened. Facts come from code checks; the AI only classifies and explains.")
+        last = st.session_state.get("last_investigation") or {}
+        stepper = LiveStepper(
+            view_mode, steps=steps_by_agent(last), why_agent=(last.get("verdict") or {}).get("why_agent", "")
+        )
 
     if analyse:
         message = {"subject": "", "sender": "", "reply_to": "", "raw_headers": "", "body": text}
@@ -188,8 +178,7 @@ with tabs[0]:
         elif not (message["body"].strip() or message["subject"].strip()):
             st.error("Paste a message or upload a file first.")
         else:
-            for agent in placeholders:
-                placeholders[agent].markdown(":gray[Checking…]")
+            stepper.reset()
             result = {}
             for event in stream_investigation({
                 "reporter_name": reporter,
@@ -198,9 +187,8 @@ with tabs[0]:
                 **message,
                 "eml_attachment_data": attachments,
             }):
-                if event["type"] == "step":
-                    placeholders[event["agent"]].markdown(status_text(event))
-                else:
+                stepper.handle(event)
+                if event["type"] == "done":
                     result = event
             st.session_state.last_investigation = result
 

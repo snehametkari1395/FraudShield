@@ -1,4 +1,4 @@
-"""Analyst workflows on top of the SentinelDesk data model.
+"""Analyst workflows on top of the FraudShield data model.
 
 Incident lifecycle and notes, escalation of reports and campaigns into
 incidents, supplier maintenance, payment-request verification against known
@@ -63,7 +63,7 @@ def update_incident_status(incident_id: int, status: str, author: str = "") -> b
         by = f" by {author}" if author else ""
         incident.timeline = [*incident.timeline, _event(f"Status changed from {previous} to {status}{by}")]
         session.commit()
-    add_audit_entry("incident_status_changed", "security_incident", incident_id, f"{previous} -> {status}")
+    add_audit_entry("incident_status_changed", "security_incident", incident_id, f"{previous} -> {status}", actor=author)
     return True
 
 
@@ -78,7 +78,7 @@ def add_incident_note(incident_id: int, note: str, author: str = "") -> bool:
         who = author or "Analyst"
         incident.timeline = [*incident.timeline, _event(f"Note from {who}: {note[:2000]}")]
         session.commit()
-    add_audit_entry("incident_note_added", "security_incident", incident_id, note[:200])
+    add_audit_entry("incident_note_added", "security_incident", incident_id, note[:200], actor=author)
     return True
 
 
@@ -113,7 +113,7 @@ def assign_incident(
         by = f" by {author}" if author else ""
         incident.timeline = [*incident.timeline, _event(f"Incident {', '.join(changes)}{by}")]
         session.commit()
-    add_audit_entry("incident_assigned", "security_incident", incident_id, "; ".join(changes))
+    add_audit_entry("incident_assigned", "security_incident", incident_id, "; ".join(changes), actor=author)
     return True
 
 
@@ -147,7 +147,7 @@ def _update_tasks(incident_id: int, change, audit_action: str, detail: str, auth
             by = f" by {author}" if author else ""
             incident.timeline = [*incident.timeline, _event(f"{event}{by}")]
         session.commit()
-    add_audit_entry(audit_action, "security_incident", incident_id, detail[:200])
+    add_audit_entry(audit_action, "security_incident", incident_id, detail[:200], actor=author)
     return True
 
 
@@ -218,7 +218,7 @@ def create_incident_from_report(report_id: int, author: str = "") -> IncidentRec
         session.commit()
     if author:
         add_incident_note(incident.id, "Created from a security report.", author)
-    add_audit_entry("incident_created_from_report", "security_report", report_id, f"Incident #{incident.id}")
+    add_audit_entry("incident_created_from_report", "security_report", report_id, f"Incident #{incident.id}", actor=author)
     return get_incident(incident.id) or incident
 
 
@@ -249,7 +249,7 @@ def report_click(report_id: int, actions: list[str], author: str = "") -> Incide
         if report.status == "Closed":
             report.status = "Needs review"
         session.commit()
-    add_audit_entry("reporter_clicked", "security_report", report_id, note)
+    add_audit_entry("reporter_clicked", "security_report", report_id, note, actor=author)
     if any(CLICK_ACTIONS[action] for action in actions):
         incident = create_incident_from_report(report_id, author=author)
         add_incident_note(incident.id, note, author or "staff")
@@ -284,7 +284,7 @@ def create_incident_from_campaign(campaign_id: int, author: str = "") -> Inciden
         session.commit()
     if author:
         add_incident_note(incident.id, "Created from a correlated campaign.", author)
-    add_audit_entry("incident_created_from_campaign", "security_campaign", campaign_id, f"Incident #{incident.id}")
+    add_audit_entry("incident_created_from_campaign", "security_campaign", campaign_id, f"Incident #{incident.id}", actor=author)
     return get_incident(incident.id) or incident
 
 
@@ -613,6 +613,7 @@ def check_and_record_payment(
     add_audit_entry(
         "payment_checked", "payment_check", record.id,
         f"{record.supplier_name}: {record.verdict}",
+        actor=checked_by,
     )
     return record
 
@@ -677,7 +678,7 @@ def decide_payment_check(check_id: int, decision: str, author: str) -> PaymentCh
                 session.commit()
             if check.amount:
                 _remember_amount(check.supplier_name, check.amount)
-    add_audit_entry("payment_decided", "payment_check", check_id, f"{decision} by {author}")
+    add_audit_entry("payment_decided", "payment_check", check_id, decision, actor=author)
     return check
 
 

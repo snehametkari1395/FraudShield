@@ -1,8 +1,8 @@
-"""Draft NIS2 incident reports (Article 23) from what SentinelDesk already knows.
+"""Draft NIS2 incident reports (Article 23) from what FraudShield already knows.
 
 A draft only: whether an incident is "significant", and what must be sent to
 the national CSIRT or authority (in Germany the BSI), needs legal and
-compliance review. Fields SentinelDesk cannot know are left to fill in.
+compliance review. Fields FraudShield cannot know are left to fill in.
 """
 
 import re
@@ -78,7 +78,7 @@ def draft_nis2_report(incident: IncidentRecord, now: datetime | None = None) -> 
     lines = [
         f"# NIS2 incident report — DRAFT",
         "",
-        "> Draft prepared by SentinelDesk. Whether this is a *significant incident* and what must be "
+        "> Draft prepared by FraudShield. Whether this is a *significant incident* and what must be "
         "reported needs legal/compliance review before anything is sent to the CSIRT or authority (Germany: BSI).",
         "",
         "## Deadlines (Article 23)",

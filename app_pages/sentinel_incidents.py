@@ -5,6 +5,7 @@ from datetime import datetime, time, timedelta, timezone
 import streamlit as st
 
 from app.services.nis2 import draft_nis2_report, nis2_deadlines
+from app.ui.admin_panels import approval_queue, pending_approvals
 from app.ui.style import page_header, palette
 from app.services.auth import list_users
 from app.services.sentinel import (
@@ -76,7 +77,8 @@ def show_timeline(events: list[dict]) -> None:
 
 
 def set_action(incident_id: int, index: int, status: str) -> None:
-    update_incident_action(incident_id, index, status)
+    user = st.session_state.get("authenticated_user")
+    update_incident_action(incident_id, index, status, author=user.username if user else "")
 
 
 page_header(
@@ -305,41 +307,8 @@ def incident_queue() -> None:
             st.markdown(report)
 
 
-def approval_queue() -> None:
-    pending = [
-        (incident, index, action)
-        for incident in list_incidents()
-        if incident.status != "Closed"
-        for index, action in enumerate(incident.proposed_actions or [])
-        if action.get("status") == "Pending"
-    ]
-    if not pending:
-        st.success("Nothing waiting for approval.", icon=":material/task_alt:")
-        return
-    st.caption(f"{len(pending)} action(s) waiting for an analyst decision. Nothing runs until approved.")
-    for incident, index, action in pending:
-        with st.container(border=True, horizontal=True, vertical_alignment="center"):
-            with st.container(gap=None):
-                st.markdown(f"**{action['action']}**")
-                st.caption(f"Incident #{incident.id} · {incident.severity.title()} · {incident.title}")
-            st.button(
-                "Approve", key=f"queue_approve_{incident.id}_{index}", type="primary",
-                icon=":material/check:", on_click=set_action, args=(incident.id, index, "Approved"),
-            )
-            st.button(
-                "Reject", key=f"queue_reject_{incident.id}_{index}",
-                icon=":material/close:", on_click=set_action, args=(incident.id, index, "Rejected"),
-            )
-
-
 seed_playbooks()
-waiting = sum(
-    1
-    for incident in list_incidents()
-    if incident.status != "Closed"
-    for action in incident.proposed_actions or []
-    if action.get("status") == "Pending"
-)
+waiting = len(pending_approvals())
 tabs = st.tabs(["Incident queue", f"Approval queue ({waiting})", "Create incident", "Playbooks"])
 
 with tabs[0]:

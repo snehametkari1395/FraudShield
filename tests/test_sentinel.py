@@ -10,7 +10,7 @@ from tests.memory_db import use_memory_database
 from app.services import documents, sentinel
 
 
-class SentinelDeskTests(unittest.TestCase):
+class FraudShieldTests(unittest.TestCase):
     def setUp(self):
         self.session_factory = use_memory_database(self)
 

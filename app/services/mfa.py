@@ -20,7 +20,7 @@ def create_totp_secret(username: str) -> tuple[str, str]:
         session.commit()
     provisioning_uri = pyotp.TOTP(secret).provisioning_uri(
         name=username,
-        issuer_name="SentinelDesk",
+        issuer_name="FraudShield",
     )
     return secret, provisioning_uri
 

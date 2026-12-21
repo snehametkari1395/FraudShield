@@ -1,4 +1,4 @@
-"""Labelled test set for measuring SentinelDesk's message detection.
+"""Labelled test set for measuring FraudShield's message detection.
 
 Written by hand for a German hospital setting. Every domain the hospital or
 its suppliers own uses the reserved `.example` TLD; real brand domains appear

@@ -36,6 +36,7 @@ if st.button("Check a message", icon=":material/search_check:", type="primary", 
     st.session_state.quick_open = True
     st.session_state.pop("quick_result", None)
     st.session_state.pop("quick_clicked", None)
+    st.session_state.pop("quick_steps", None)
     st.switch_page(links["quick_check"])
 
 bills, checks, guardian_column = st.columns(3)
@@ -89,7 +90,7 @@ with guardian_column, st.container(border=True, height="stretch"):
     alerts = list_guardian_alerts(user.username, limit=5)
     for alert in alerts:
         st.markdown(f":material/notifications: {alert.title}  \n:gray[{alert.created_at:%d %b %H:%M}]")
-    st.caption("Messages are recorded here only. SentinelDesk does not send texts or emails yet.")
+    st.caption("Messages are recorded here only. FraudShield does not send texts or emails yet.")
     with st.popover("Change contact" if guardian else "Add a contact", icon=":material/person_add:", width="stretch"):
         with st.form("guardian_form"):
             name = st.text_input("Name", value=(guardian or {}).get("name", ""))

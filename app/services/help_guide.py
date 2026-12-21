@@ -1,4 +1,4 @@
-"""Offline, interactive help guide for SentinelDesk.
+"""Offline, interactive help guide for FraudShield.
 
 Matches a user's question against curated help topics with simple keyword
 scoring. It never calls an LLM, so it works without API keys and cannot leak
@@ -21,7 +21,7 @@ HELP_TOPICS: tuple[HelpTopic, ...] = (
         "Report a suspicious email or link",
         ("report", "phishing", "email", "suspicious", "link", "eml", "threat", "scam"),
         "Open **Report a threat**, paste the message or upload the `.eml` file, and "
-        "submit. SentinelDesk runs deterministic header, sender, URL and attachment "
+        "submit. FraudShield runs deterministic header, sender, URL and attachment "
         "checks first, then shows a risk level with the evidence behind it. Links are "
         "displayed defanged so they cannot be clicked by accident.",
     ),

@@ -48,7 +48,7 @@ def export_database_backup(password: str) -> bytes:
 def validate_database_backup(package: bytes, password: str) -> dict[str, int]:
     header = b"PAPERPILOT-BACKUP-V1\n"
     if not package.startswith(header):
-        raise ValueError("This is not a SentinelDesk backup package.")
+        raise ValueError("This is not a FraudShield backup package.")
     remainder = package[len(header):]
     salt, encrypted = remainder.split(b"\n", 1)
     try:

@@ -71,9 +71,9 @@ def build_sentinel_pdf_report() -> bytes:
     pdf = canvas.Canvas(buffer, pagesize=A4)
     width, height = A4
     y = height - 50
-    pdf.setTitle("SentinelDesk Management Report")
+    pdf.setTitle("FraudShield Management Report")
     pdf.setFont("Helvetica-Bold", 18)
-    pdf.drawString(50, y, "SentinelDesk Management Report")
+    pdf.drawString(50, y, "FraudShield Management Report")
     y -= 34
     pdf.setFont("Helvetica", 10)
     pdf.drawString(

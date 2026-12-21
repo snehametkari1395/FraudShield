@@ -65,13 +65,41 @@ class SentinelInvestigationState(TypedDict, total=False):
     report_id: int | None
 
 
-def _step(agent: str, summary: str, flagged: bool, short: str = "") -> dict:
+# What each step is doing, in everyday words, while it runs.
+WORKING_TEXT = {
+    "sender": "Checking who really sent it…",
+    "links": "Looking at the links, without opening them…",
+    "attachments": "Checking attachments, without opening them…",
+    "language": "Reading the wording…",
+    "scam_type": "Comparing it with known scams…",
+    "verdict": "Weighing up all the evidence…",
+    "campaign": "Checking whether colleagues got the same message…",
+}
+TOOL_NAMES = {
+    "sender": "check_sender_authentication · find_lookalike_domains · context_signals",
+    "links": "link_hosts · find_lookalike_domains · context_signals",
+    "attachments": "attachment_signals (hash and type only)",
+    "language": "language_signals",
+    "scam_type": "classify_threat",
+    "verdict": "analyze_security_report",
+    "campaign": "sender_history · campaign_lookup",
+}
+STEP_ORDER = list(STEP_LABELS)
+
+
+def _step(agent: str, summary: str, flagged: bool, short: str = "", *, plain: str = "",
+          severe: bool = False, raw: dict | None = None, status: str = "") -> dict:
+    """One finished step. status: done (nothing wrong), warning (suspicious), problem (dangerous or failed)."""
     return {"steps": [{
         "agent": agent,
         "label": STEP_LABELS[agent],
         "summary": summary,
+        "plain": plain or summary,
         "flagged": flagged,
         "short": short or ("Flagged" if flagged else "OK"),
+        "status": status or ("problem" if flagged and severe else "warning" if flagged else "done"),
+        "tool": TOOL_NAMES[agent],
+        "raw": raw or {},
     }]}
 
 
@@ -139,12 +167,21 @@ def _sender_agent(state: SentinelInvestigationState) -> dict:
         if code in context:
             findings.append(context[code]["detail"].rstrip("."))
             short.insert(0, name)
+    details = {"sender_domain": sender_domain, "reply_to_domain": reply_domain,
+               "lookalikes": lookalikes, "signals": sorted(context), "findings": findings}
     if findings:
         summary = "; ".join(findings)
-        return _step("sender", summary[0].upper() + summary[1:] + ".", True, " · ".join(short[:2]))
+        severe = bool(lookalikes) or "brand_impersonation" in context or "internal_role_spoof" in context
+        plain = ("The sender is pretending to be someone else." if severe
+                 else "Something about the sender doesn't add up.")
+        return _step("sender", summary[0].upper() + summary[1:] + ".", True, " · ".join(short[:2]),
+                     plain=plain, severe=severe, raw=details)
     if not raw:
-        return _step("sender", "No email headers provided, so authentication couldn't be checked.", False, "No headers")
-    return _step("sender", "Sender authentication looks normal.", False, "Passed")
+        return _step("sender", "No email headers provided, so authentication couldn't be checked.", False, "No headers",
+                     plain="We couldn't fully check the sender, because the email headers are missing.",
+                     raw=details, status="warning")
+    return _step("sender", "Sender authentication looks normal.", False, "Passed",
+                 plain="The sender looks genuine.", raw=details)
 
 
 def _links_agent(state: SentinelInvestigationState) -> dict:
@@ -156,8 +193,9 @@ def _links_agent(state: SentinelInvestigationState) -> dict:
     qr = context.get("qr_request")
     if not hosts and not ips:
         if qr:
-            return _step("links", "No visible link, but it asks you to scan a QR code, which hides one.", True, "QR code")
-        return _step("links", "No links found.", False, "No links")
+            return _step("links", "No visible link, but it asks you to scan a QR code, which hides one.", True, "QR code",
+                         plain="It asks you to scan a QR code, which hides a link.", severe=True, raw={"qr": True})
+        return _step("links", "No links found.", False, "No links", plain="There are no links in it.")
     lookalikes = find_lookalike_domains(hosts, _trusted_domains())
     parts = [f"{len(hosts)} link(s)" + (f" and {len(ips)} IP address(es)" if ips else "")]
     parts += [f"{defang_url(item['domain'])} imitates {item['imitates']}" for item in lookalikes]
@@ -171,39 +209,62 @@ def _links_agent(state: SentinelInvestigationState) -> dict:
         "Lookalike link" if lookalikes else "Raw IP link" if ips else "Link in SMS" if "sms_link" in context
         else "Unknown site" if "link_action" in context else f"{len(hosts)} link(s)"
     )
-    return _step("links", "Found " + "; ".join(parts) + ".", flagged, short)
+    plain = (
+        "A link leads to a fake copy of a real website." if lookalikes
+        else "A link points to a bare internet address instead of a website name." if ips
+        else "A text message with a link: banks and couriers rarely do this." if "sms_link" in context
+        else "A link asks you to act on a website we don't know." if "link_action" in context
+        else "The links go to websites we know."
+    )
+    return _step("links", "Found " + "; ".join(parts) + ".", flagged, short, plain=plain,
+                 severe=bool(lookalikes or ips),
+                 raw={"hosts": hosts, "ip_addresses": ips, "lookalikes": lookalikes,
+                      "signals": [code for code in ("sms_link", "link_action") if code in context]})
 
 
 def _attachments_agent(state: SentinelInvestigationState) -> dict:
     attachments = state.get("eml_attachment_data") or []
     if not attachments:
-        return _step("attachments", "No attachments.", False, "No attachments")
+        return _step("attachments", "No attachments.", False, "No attachments", plain="There are no attachments.")
     risky = sender_signals.attachment_signals(attachments, sender_trusted=False)
+    files = [{"filename": item.get("filename", ""), "type": item.get("mime_type", ""),
+              "sha256": item.get("sha256", "")} for item in attachments]
     if risky:
         details = " ".join(indicator["detail"] for indicator, _ in risky)
-        short = "Dangerous file" if any(i["code"] == "dangerous_attachment" for i, _ in risky) else "Packed file"
-        return _step("attachments", f"{details} Not opened.", True, short)
-    return _step("attachments", f"{len(attachments)} attachment(s) hashed. None opened.", False, f"{len(attachments)} hashed")
+        dangerous = any(i["code"] == "dangerous_attachment" for i, _ in risky)
+        short = "Dangerous file" if dangerous else "Packed file"
+        plain = ("An attachment could install harmful software. Don't open it." if dangerous
+                 else "An attachment is a packed (zip) file from a stranger, which can hide harmful files.")
+        return _step("attachments", f"{details} Not opened.", True, short, plain=plain, severe=dangerous,
+                     raw={"files": files, "signals": [i["code"] for i, _ in risky]})
+    return _step("attachments", f"{len(attachments)} attachment(s) hashed. None opened.", False,
+                 f"{len(attachments)} hashed", plain="The attachments look like ordinary files.", raw={"files": files})
 
 
 def _language_agent(state: SentinelInvestigationState) -> dict:
     text = f"{state.get('subject') or ''} {state.get('body') or ''}".casefold()
     found = [name for name, phrases in LANGUAGE_SIGNALS.items() if any(p in text for p in phrases)]
     if found:
-        return _step("language", "Pressure tactics: " + ", ".join(found) + ".", True, " + ".join(found[:2]).capitalize())
-    return _step("language", "No pressure or request language found.", False, "Calm")
+        return _step("language", "Pressure tactics: " + ", ".join(found) + ".", True, " + ".join(found[:2]).capitalize(),
+                     plain="The wording tries to rush or pressure you (" + ", ".join(found) + ").",
+                     raw={"signals": found})
+    return _step("language", "No pressure or request language found.", False, "Calm",
+                 plain="The wording is calm and normal.")
 
 
 def _scam_type_agent(state: SentinelInvestigationState) -> dict:
     threat = classify_threat(state.get("subject") or "", state.get("body") or "", state.get("sender") or "")
     if threat["key"] == "unclassified":
-        return _step("scam_type", "Doesn't match a known scam pattern.", False, "No known pattern")
+        return _step("scam_type", "Doesn't match a known scam pattern.", False, "No known pattern",
+                     plain="It doesn't look like any scam we know.")
     clues = ", ".join(f'"{clue}"' for clue in threat["clues"][:3])
     return _step(
         "scam_type",
         f"Looks like {threat['label'].lower()} ({threat['confidence']} confidence; clues: {clues}).",
         True,
         threat["label"],
+        plain=f"It looks like a known scam: {threat['label'].lower()}.",
+        raw={"type": threat["key"], "confidence": threat["confidence"], "clues": threat["clues"]},
     )
 
 
@@ -227,8 +288,20 @@ def _verdict_agent(state: SentinelInvestigationState) -> dict:
         "threat_category": record.threat_category,
     }
     summary = f"{record.verdict}: risk {record.score}/100 with {len(record.indicators or [])} warning sign(s)."
+    top = max(record.indicators or [], key=lambda item: item.get("points", 0), default=None)
+    verdict["why_agent"] = agent_for_indicator(top, record.sender) if top else ""
+    verdict["why"] = top["title"] if top else ""
+    plain = {
+        "Malicious": "Overall: this is a scam. Don't click anything.",
+        "Suspicious": "Overall: be careful, this looks like a scam.",
+        "Needs review": "Overall: something is unusual. A security analyst will take a look.",
+    }.get(record.verdict, "Overall: we found nothing wrong.")
     return {
-        **_step("verdict", summary, record.risk_level != "low", f"{record.verdict} · {record.score}"),
+        **_step("verdict", summary, record.risk_level != "low", f"{record.verdict} · {record.score}",
+                plain=plain, severe=record.risk_level == "high",
+                raw={"score": record.score, "risk_level": record.risk_level,
+                     "signs": [{"code": item["code"], "points": item.get("points", 0)}
+                               for item in record.indicators or []]}),
         "verdict": verdict,
         "report_id": record.id,
         "campaign_id": record.campaign_id,
@@ -262,13 +335,19 @@ def _campaign_agent(state: SentinelInvestigationState) -> dict:
         with sentinel.SessionLocal() as session:
             campaign = session.get(sentinel.SecurityCampaignRecord, campaign_id)
     if campaign is None or campaign.report_count < 2:
-        return _step("campaign", f"{memory} Not part of a campaign yet.", bool(earlier), "Seen before" if earlier else "New sender")
+        return _step("campaign", f"{memory} Not part of a campaign yet.", bool(earlier), "Seen before" if earlier else "New sender",
+                     plain="This sender has been reported before." if earlier else "Nobody else has reported this yet.",
+                     raw={"earlier_reports": earlier, "campaign_id": campaign_id})
     return _step(
         "campaign",
         f"{memory} Matches campaign \"{campaign.title}\": {campaign.report_count} similar reports "
         f"across {campaign.department_count} department(s).",
         True,
         f"Campaign · {campaign.report_count} reports",
+        plain=f"{campaign.report_count - 1} colleague(s) got the same message. The security team can warn everyone.",
+        severe=True,
+        raw={"earlier_reports": earlier, "campaign_id": campaign.id, "reports": campaign.report_count,
+             "departments": campaign.department_count},
     )
 
 
@@ -281,15 +360,63 @@ SPECIALISTS = {
 }
 
 
+# Which step found each warning sign, so "Why?" can point at it.
+AGENT_OF = {
+    "spf_failed": "sender", "dkim_failed": "sender", "dmarc_failed": "sender",
+    "reply_to_mismatch": "sender", "brand_impersonation": "sender",
+    "internal_role_spoof": "sender", "freemail_executive": "sender",
+    "known_malicious_url": "links", "link_action": "links", "sms_link": "links", "qr_request": "links",
+    "dangerous_attachment": "attachments", "archive_attachment": "attachments",
+    "urgency": "language", "credential_request": "language", "payment_request": "language",
+    "threat": "language", "remote_access_request": "language",
+    "scam_pattern": "scam_type", "lookalike_with_request": "verdict",
+}
+
+
+def agent_for_indicator(indicator: dict, sender: str = "") -> str:
+    if indicator["code"] == "lookalike_domain":
+        sender_domain = extract_domain(extract_sender_address(sender or ""))
+        return "sender" if sender_domain and defang_url(sender_domain) in indicator.get("detail", "") else "links"
+    return AGENT_OF.get(indicator["code"], "verdict")
+
+
+def _tracked(agent: str, node):
+    """Announce the step, time it, and turn a crash into a visible 'problem' step instead of a failed investigation."""
+    import time
+
+    from langgraph.config import get_stream_writer
+
+    def run(state: SentinelInvestigationState) -> dict:
+        try:
+            write = get_stream_writer()
+        except RuntimeError:  # not streaming (e.g. graph.invoke)
+            write = lambda _event: None  # noqa: E731
+        write({"type": "start", "agent": agent, "label": STEP_LABELS[agent], "plain": WORKING_TEXT[agent]})
+        started = time.perf_counter()
+        try:
+            output = node(state)
+        except Exception as error:  # noqa: BLE001 - one broken check must not stop the others
+            if agent == "verdict":
+                raise
+            output = _step(agent, f"This check could not run ({error.__class__.__name__}).", False, "Check failed",
+                           plain="This check couldn't run. The other checks still count.", status="problem",
+                           raw={"error": error.__class__.__name__})
+        for step in output.get("steps", []):
+            step["ms"] = round((time.perf_counter() - started) * 1000, 1)
+        return output
+
+    return run
+
+
 def build_investigation_graph():
     from langgraph.graph import END, START, StateGraph
 
     builder = StateGraph(SentinelInvestigationState)
     for name, node in SPECIALISTS.items():
-        builder.add_node(name, node)
+        builder.add_node(name, _tracked(name, node))
         builder.add_edge(START, name)
-    builder.add_node("verdict", _verdict_agent)
-    builder.add_node("campaign", _campaign_agent)
+    builder.add_node("verdict", _tracked("verdict", _verdict_agent))
+    builder.add_node("campaign", _tracked("campaign", _campaign_agent))
     builder.add_edge(list(SPECIALISTS), "verdict")
     builder.add_edge("verdict", "campaign")
     builder.add_edge("campaign", END)
@@ -297,17 +424,24 @@ def build_investigation_graph():
 
 
 def stream_investigation(state: dict) -> Iterator[dict]:
-    """Yield each step's finding as it completes, then the final state."""
+    """Yield events as the graph runs: "start" when a step begins, "step" with its finding, then "done".
+
+    Every event carries "position" and "total", so a UI can say "Step 3 of 7".
+    """
     final: dict = {"steps": []}
-    for update in build_investigation_graph().stream(state, stream_mode="updates"):
-        for node_output in update.values():
+    total = len(STEP_ORDER)
+    for mode, chunk in build_investigation_graph().stream(state, stream_mode=["custom", "updates"]):
+        if mode == "custom":
+            yield {**chunk, "position": len(final["steps"]), "total": total}
+            continue
+        for node_output in chunk.values():
             for step in node_output.get("steps", []):
                 final["steps"].append(step)
-                yield {"type": "step", **step}
+                yield {"type": "step", **step, "position": len(final["steps"]), "total": total}
             for key in ("verdict", "report_id", "campaign_id"):
                 if key in node_output:
                     final[key] = node_output[key]
-    yield {"type": "done", **final}
+    yield {"type": "done", **final, "position": total, "total": total}
 
 
 def run_supervisor_investigation(state: dict) -> dict:

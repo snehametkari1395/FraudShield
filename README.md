@@ -1,6 +1,6 @@
-# SentinelDesk
+# FraudShield
 
-SentinelDesk is a local-first AI security operations platform for staff phishing
+FraudShield is a local-first AI security operations platform for staff phishing
 reports, invoice fraud, campaign correlation, supplier intelligence, incident
 response, analyst approval, awareness and management reporting.
 
@@ -9,7 +9,7 @@ supplier payment details, deadlines and provider history can be checked
 against new requests. Files and reviewed fields stay on the machine; an AI
 provider is used only after explicit consent.
 
-## SentinelDesk workflows
+## FraudShield workflows
 
 - **Staff** report suspicious emails, messages, invoices or links and follow
   their reports under *My reports*.
@@ -21,9 +21,9 @@ provider is used only after explicit consent.
 - **Phishing tests:** analysts send harmless fake phishing emails (four
   templates) to a list of staff. Clicking the link opens a short training page
   served by the API at `/simulation/<token>`; reporting the email through
-  SentinelDesk counts as a success and does not create a real campaign.
+  FraudShield counts as a success and does not create a real campaign.
   Results are shown per department; names are visible to analysts only.
-  SentinelDesk shows the messages but does not send email itself. Set
+  FraudShield shows the messages but does not send email itself. Set
   `SENTINEL_PUBLIC_URL` to an address staff can reach.
 - **Finance** checks a payment request (supplier, IBAN, sender, amount) against
   supplier records and saved supplier documents before paying.
@@ -43,8 +43,28 @@ provider is used only after explicit consent.
   lookalike domains, URL and IP extraction, attachment type and SHA-256 hashes,
   urgency/credential/payment language
 - LangGraph investigation: five checks run in parallel (sender, links,
-  attachments, language, scam type), then verdict and campaign; the report page
-  shows each step's finding live. MITRE ATT&CK mapping
+  attachments, language, scam type), then verdict and campaign. A live stepper
+  shows each finding as soon as it is found: one everyday sentence per step,
+  a state icon (○ waiting, ⏳ working, ✓ done, ⚠ warning, ✕ problem), and
+  "Step 3 of 7". Simple mode (staff) shows only the sentences; Expert mode
+  (analysts) adds the tool, raw result and time taken under "Show details".
+  The verdict's "Why?" link jumps to the step that mattered most. A check
+  that crashes shows as a problem and the others still finish.
+  MITRE ATT&CK mapping
+- `POST /sentinel/investigations/stream` sends the same live events to any
+  browser as Server-Sent Events (start, step, done), for a future web front end
+- Threat log: every checked message in one table, filtered by verdict, scam
+  type, department, date and campaign; keyword search over sender, domain,
+  subject and IBAN (spaces ignored); CSV export protected against formula injection
+- Supplier risk score (0-100) with plain reasons, such as "Bank details changed
+  once before", "Lookalike domain seen" or "Invoice amounts stable", shown with
+  the bank detail timeline
+- Departments dashboard: reports, scams, malicious messages and "I clicked"
+  reports per department, with a weekly heatmap. No names are shown, and
+  phishing-test rates for groups under 3 people are hidden
+- Audit log records who did each action (approvals, status changes, role
+  changes, settings), with filters and CSV export
+- Integrations page: Gmail/Outlook add-in, Telegram bot and webhook, marked "Coming soon"
 - Named scam types: password phishing, invoice fraud, CEO fraud, delivery,
   job, tech-support, prize, extortion, tax/government, bank, QR-code and
   malware scams, each with plain advice for staff
@@ -157,7 +177,7 @@ provider is used only after explicit consent.
 - FastAPI API, encrypted backup and restore, data retention setting,
   Docker Compose with Redis and a Celery worker
 
-## Similar tools and how SentinelDesk differs
+## Similar tools and how FraudShield differs
 
 | Tool | Type | Focus |
 |---|---|---|
@@ -173,7 +193,7 @@ provider is used only after explicit consent.
 | [Sublime Security](https://sublime.security) | Open detection rules | Email security detection rules |
 | [Shuffle](https://shuffler.io) | Open source | Security automation (SOAR) |
 
-Each of these covers one part of the problem. SentinelDesk combines phishing
+Each of these covers one part of the problem. FraudShield combines phishing
 triage, supplier payment fraud checks, campaign grouping and incident response
 (including NIS2 tagging) in one self-hosted tool sized for hospitals and small
 organisations. Fact checks (domains, IBANs, authentication results) are plain
@@ -191,7 +211,7 @@ of a fact. Every response action needs analyst approval.
   Microsoft 365 connectors are configuration placeholders.
 - **External threat lookups need API keys.** Without them, checks are local
   only.
-- **Phishing tests don't send email.** SentinelDesk prepares the messages; they
+- **Phishing tests don't send email.** FraudShield prepares the messages; they
   are sent from the organisation's own mail system.
 - **NIS2:** the report is a draft. Whether an incident must be reported, and
   what is sent to the BSI, needs legal and compliance review.

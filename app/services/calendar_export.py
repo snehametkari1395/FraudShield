@@ -9,9 +9,9 @@ def serialize_obligations(obligations: Iterable[ObligationRecord]) -> str:
     calendar = Calendar()
     for obligation in obligations:
         event = Event(
-            name=f"{obligation.obligation_type}: {obligation.provider or 'SentinelDesk reminder'}",
+            name=f"{obligation.obligation_type}: {obligation.provider or 'FraudShield reminder'}",
             begin=obligation.due_date,
-            description=f"SentinelDesk obligation status: {obligation.status}",
+            description=f"FraudShield obligation status: {obligation.status}",
         )
         event.make_all_day()
         calendar.events.add(event)

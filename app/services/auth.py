@@ -168,9 +168,19 @@ def update_user_access(user_id: int, role: str, is_active: bool, acting_user_id:
         )
         if removes_admin and _active_admin_count(session) <= 1:
             raise ValueError("At least one active Admin is required.")
+        before = (record.role, record.is_active)
         record.role = role
         record.is_active = is_active
+        target = record.username
+        actor = session.get(UserRecord, acting_user_id).username if acting_user_id else ""
         session.commit()
+    if before != (role, is_active):
+        from app.services.documents import add_audit_entry
+
+        add_audit_entry(
+            "user_access_changed", "user", user_id,
+            f"{target}: {before[0]} -> {role}" + ("" if is_active else " (deactivated)"), actor=actor,
+        )
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """Personal mode helpers: a trusted family contact and the alerts they would get.
 
-SentinelDesk does not send texts or emails yet. Alerts are recorded so the
+FraudShield does not send texts or emails yet. Alerts are recorded so the
 person (and a demo) can see exactly what the contact would have been told.
 """
 

@@ -122,3 +122,25 @@ def mark_seen(username: str, keys: set[str]) -> None:
     merged = list(dict.fromkeys([*everyone.get(username, []), *sorted(keys)]))[-300:]
     everyone[username] = merged
     save_settings({"notifications_seen": everyone}, username)
+
+
+def attention_counts() -> dict[str, int]:
+    """Numbers for the sidebar badges: things waiting for a person to act."""
+    from app.services.sentinel_workflows import list_payment_checks
+
+    pending_actions = sum(
+        1
+        for incident in list_incidents()
+        if incident.status != "Closed"
+        for action in incident.proposed_actions or []
+        if action.get("status") == "Pending"
+    )
+    return {
+        "approvals": pending_actions,
+        # Same rule as campaign_alerts: a single report is not a campaign.
+        "campaigns": sum(
+            1 for campaign in list_security_campaigns()
+            if campaign.status == "Monitoring" and campaign.report_count >= 2
+        ),
+        "payments": sum(1 for check in list_payment_checks() if check.decision == "Pending"),
+    }

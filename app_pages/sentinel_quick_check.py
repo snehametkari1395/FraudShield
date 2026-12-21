@@ -8,7 +8,8 @@ import streamlit as st
 
 from app.services.family_guardian import PERSONAL_DEPARTMENT, RISKY, get_guardian, record_guardian_alert
 from app.services.sentinel import parse_pasted_message
-from app.services.sentinel_agents import run_supervisor_investigation
+from app.services.sentinel_agents import stream_investigation
+from app.ui.investigation_stepper import LiveStepper, steps_by_agent, why_link
 from app.services.sentinel_workflows import CLICK_ACTIONS, get_security_report, report_click
 from app.services.threat_classifier import THREAT_TYPES, UNCLASSIFIED
 
@@ -48,15 +49,21 @@ with st.container(horizontal_alignment="center"), st.container(width=460):
                 message = parse_pasted_message(text) if kind == "Email" else {
                     "subject": "", "sender": "", "reply_to": "", "raw_headers": "", "body": text,
                 }
-                with st.spinner("Checking…"):
-                    result = run_supervisor_investigation({
+                with st.container(border=True):
+                    stepper = LiveStepper("Simple")
+                    result = {}
+                    for event in stream_investigation({
                         "reporter_name": user.display_name,
                         "department": PERSONAL_DEPARTMENT if personal else "Staff",
                         "report_type": "SMS" if kind != "Email" else "Email",
                         **message,
                         "eml_attachment_data": [],
-                    })
+                    }):
+                        stepper.handle(event)
+                        if event["type"] == "done":
+                            result = event
                 st.session_state.quick_result = result["verdict"]
+                st.session_state.quick_steps = steps_by_agent(result)
                 if personal and result["verdict"]["verdict"] in RISKY:
                     record_guardian_alert(
                         user.username, user.display_name, "received a likely scam and checked it before clicking.",
@@ -76,6 +83,8 @@ with st.container(horizontal_alignment="center"), st.container(width=460):
             if verdict["verdict"] in {"Malicious", "Suspicious"} and report and report.indicators:
                 top = max(report.indicators, key=lambda item: item.get("points", 0))
                 st.markdown(f"Why: {top['title'].lower()}.")
+            if verdict["verdict"] in {"Malicious", "Suspicious"}:
+                why_link(verdict, "Why? See the check")
             st.markdown(threat["advice"])
             st.caption(
                 "Saved in your scam checks." if personal
@@ -123,8 +132,12 @@ with st.container(horizontal_alignment="center"), st.container(width=460):
                     )
                     st.rerun()
 
+        if st.session_state.get("quick_steps"):
+            st.markdown("**How we checked**")
+            LiveStepper("Simple", steps=st.session_state.quick_steps, why_agent=verdict.get("why_agent", ""))
+
         if st.button("Check another message", width="stretch", icon=":material/refresh:"):
-            for key in ("quick_result", "quick_clicked"):
+            for key in ("quick_result", "quick_clicked", "quick_steps"):
                 st.session_state.pop(key, None)
             st.session_state.quick_open = True
             st.rerun()

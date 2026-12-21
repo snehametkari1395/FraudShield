@@ -182,6 +182,8 @@ class AuditEntryRecord(Base):
     entity_type: Mapped[str] = mapped_column(String(40))
     entity_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     detail: Mapped[str] = mapped_column(Text, default="")
+    # Who did it (username or display name); "" for automatic actions.
+    actor: Mapped[str] = mapped_column(String(100), default="", index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )

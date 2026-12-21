@@ -1056,7 +1056,7 @@ def update_reminder_status(reminder_id: int, status: str) -> bool:
         return True
 
 
-def add_audit_entry(action: str, entity_type: str, entity_id: int | None, detail: str = "") -> None:
+def add_audit_entry(action: str, entity_type: str, entity_id: int | None, detail: str = "", actor: str = "") -> None:
     with SessionLocal() as session:
         session.add(
             AuditEntryRecord(
@@ -1064,12 +1064,14 @@ def add_audit_entry(action: str, entity_type: str, entity_id: int | None, detail
                 entity_type=entity_type[:40],
                 entity_id=entity_id,
                 detail=detail[:500],
+                actor=(actor or "")[:100],
             )
         )
         session.commit()
 
 
 def list_audit_entries(limit: int = 100) -> list[AuditEntryRecord]:
+    """Newest first, at most 500."""
     with SessionLocal() as session:
         return list(
             session.scalars(

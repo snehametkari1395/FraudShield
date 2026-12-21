@@ -36,7 +36,6 @@ from app.services.documents import (
     list_obligations,
     list_provider_profiles,
     list_risk_assessments,
-    list_audit_entries,
     list_reminders,
     list_subscriptions,
     seed_demo_workspace,
@@ -76,7 +75,6 @@ tabs = st.tabs([
     "Feedback",
     "Observability",
     "Evaluation",
-    "Audit",
     "Security",
     "Workspace",
 ])
@@ -577,70 +575,6 @@ with tabs[8]:
         )
 
 with tabs[9]:
-    entries = list_audit_entries()
-    if entries:
-        st.dataframe(
-            [
-                {
-                    "Time": entry.created_at,
-                    "Action": entry.action,
-                    "Entity": f"{entry.entity_type} #{entry.entity_id}" if entry.entity_id else entry.entity_type,
-                    "Detail": entry.detail,
-                }
-                for entry in entries
-            ],
-            hide_index=True,
-            column_config={
-                "Time": st.column_config.DatetimeColumn(
-                    "Time", format="MMM D, YYYY, h:mm a"
-                )
-            },
-        )
-    else:
-        st.info("No audited workspace actions have been recorded yet.")
-
-with tabs[10]:
-    acting_user = st.session_state.authenticated_user
-    if acting_user.role == "Admin":
-        from app.services.auth import ROLES, list_users, update_user_access
-
-        st.subheader("Users and roles", anchor=False)
-        st.caption(
-            "New sign-ups start as Staff. Give Finance or Security analyst access "
-            "here; at least one active Admin is always kept."
-        )
-        users = list_users()
-        edited = st.data_editor(
-            users,
-            column_config={
-                "id": None,
-                "username": st.column_config.TextColumn("Username", disabled=True),
-                "display_name": st.column_config.TextColumn("Name", disabled=True),
-                "role": st.column_config.SelectboxColumn("Role", options=ROLES, required=True),
-                "is_active": st.column_config.CheckboxColumn("Active"),
-                "mfa_enabled": st.column_config.CheckboxColumn("MFA", disabled=True),
-            },
-            hide_index=True,
-            key="user_admin_editor",
-            alt="Workspace users with their roles and status",
-        )
-        if st.button("Save user changes", type="primary", icon=":material/save:"):
-            errors = []
-            for before, after in zip(users, edited):
-                if (before["role"], before["is_active"]) != (after["role"], after["is_active"]):
-                    try:
-                        update_user_access(
-                            before["id"], after["role"], bool(after["is_active"]), acting_user.id
-                        )
-                    except ValueError as error:
-                        errors.append(f"{before['username']}: {error}")
-            if errors:
-                for message in errors:
-                    st.error(message)
-            else:
-                st.success("User access updated.")
-                st.rerun()
-        st.divider()
     st.checkbox("Treat documents as untrusted data", value=True)
     st.checkbox("Require approval for consequential actions", value=True)
     st.checkbox("Mask PII in logs", value=True)
@@ -733,7 +667,7 @@ with tabs[10]:
             except ValueError as error:
                 st.error(str(error))
 
-with tabs[11]:
+with tabs[10]:
     st.subheader("Workspace setup")
     st.caption(
         "Load a clearly labeled synthetic workspace to demonstrate upload, "

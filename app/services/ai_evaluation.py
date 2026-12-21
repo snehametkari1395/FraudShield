@@ -1,4 +1,4 @@
-"""AI evaluation report for the SentinelDesk RAG agent.
+"""AI evaluation report for the FraudShield RAG agent.
 
 The evaluation runs against an isolated, in-memory copy of the synthetic demo
 workspace, so results are reproducible and never touch (or depend on) the

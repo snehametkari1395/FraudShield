@@ -20,7 +20,7 @@ page_header(
 )
 
 st.info(
-    "SentinelDesk drafts only. No email is sent, payment is made, or provider account is changed.",
+    "FraudShield drafts only. No email is sent, payment is made, or provider account is changed.",
     icon=":material/shield:",
 )
 

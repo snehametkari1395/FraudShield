@@ -843,7 +843,7 @@ def dispute_verdict(report_id: int, opinion: str, note: str, author: str) -> Non
         if report.status not in {"Escalated"}:
             report.status = "Needs review"
         session.commit()
-    add_audit_entry("verdict_disputed", "security_report", report_id, f"{opinion} by {author}")
+    add_audit_entry("verdict_disputed", "security_report", report_id, opinion, actor=author)
 
 
 HEADER_LINE = re.compile(r"^(from|subject|reply-to|to|date|authentication-results|return-path|received)\s*:\s*(.*)$", re.I)
@@ -895,6 +895,7 @@ def update_incident_action(
     incident_id: int,
     action_index: int,
     status: str,
+    author: str = "",
 ) -> bool:
     if status not in {"Pending", "Approved", "Rejected", "Completed"}:
         raise ValueError("Unsupported incident action status.")
@@ -907,15 +908,19 @@ def update_incident_action(
             raise ValueError("Action index is out of range.")
         actions[action_index]["status"] = status
         incident.proposed_actions = actions
+        if author:
+            actions[action_index]["decided_by"] = author
         incident.timeline = [
             *incident.timeline,
             {
                 "time": datetime.now(timezone.utc).isoformat(),
-                "event": f"{actions[action_index]['action']} marked {status}",
+                "event": f"{actions[action_index]['action']} marked {status}" + (f" by {author}" if author else ""),
             },
         ]
+        action_name = actions[action_index]["action"]
         session.commit()
-        return True
+    add_audit_entry(f"action_{status.casefold()}", "security_incident", incident_id, action_name, actor=author)
+    return True
 
 
 def seed_sentinel_demo() -> dict[str, int]:
@@ -1057,7 +1062,7 @@ def build_siem_events() -> list[dict[str, str | int]]:
     for report in list_security_reports():
         events.append({
             "event_type": "security.report",
-            "source": "SentinelDesk",
+            "source": "FraudShield",
             "report_id": report.id,
             "department": report.department,
             "severity": report.risk_level,
@@ -1069,7 +1074,7 @@ def build_siem_events() -> list[dict[str, str | int]]:
     for incident in list_incidents():
         events.append({
             "event_type": "security.incident",
-            "source": "SentinelDesk",
+            "source": "FraudShield",
             "incident_id": incident.id,
             "severity": incident.severity,
             "status": incident.status,

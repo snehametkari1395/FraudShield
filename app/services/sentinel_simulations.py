@@ -2,7 +2,7 @@
 
 The security team picks a harmless template and a list of staff. Each person
 gets a unique training link. If they click it they land on a short training
-page; if they report the email through SentinelDesk instead, that counts as a
+page; if they report the email through FraudShield instead, that counts as a
 success. Results are shown per department so training can be targeted.
 
 No real email is sent by this module: the analyst page shows each person's
@@ -171,7 +171,7 @@ def set_simulation_status(simulation_id: int, status: str, author: str = "") -> 
         if status == "Running" and simulation.launched_at is None:
             simulation.launched_at = _now()
         session.commit()
-    add_audit_entry("phishing_test_status", "phishing_simulation", simulation_id, f"{status} by {author}".strip())
+    add_audit_entry("phishing_test_status", "phishing_simulation", simulation_id, status, actor=author)
     return True
 
 
@@ -325,7 +325,7 @@ def training_page_html(template_key: str | None) -> str:
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SentinelDesk phishing test</title>
+<title>FraudShield phishing test</title>
 <style>
 body{{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f5f7fa;color:#1f2933;margin:0;padding:32px 16px}}
 main{{max-width:620px;margin:0 auto;background:#fff;border-radius:12px;padding:28px 32px;box-shadow:0 1px 4px rgba(0,0,0,.08)}}
@@ -333,11 +333,11 @@ h1{{font-size:1.4rem;margin-top:0}} li{{margin:.5rem 0}}
 .tip{{background:#eef6ff;border-radius:8px;padding:12px 16px;margin-top:20px}}
 </style></head>
 <body><main>
-<p>&#128737; SentinelDesk</p>
+<p>&#128737; FraudShield</p>
 <h1>{html.escape(heading)}</h1>
 <p>{html.escape(intro)}</p>
 {flags_html}
-<div class="tip"><strong>Next time:</strong> don't click. Report the email in SentinelDesk
+<div class="tip"><strong>Next time:</strong> don't click. Report the email in FraudShield
 ("Report a threat"). If you already entered a password on a real phishing page,
 change it straight away and tell IT.</div>
 </main></body></html>"""

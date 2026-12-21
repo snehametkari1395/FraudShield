@@ -2,6 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from app.ui.style import page_header, palette
+from app.services.supplier_risk import all_supplier_risks
 from app.services.sentinel import defang_url, list_suppliers, save_supplier
 from app.services.sentinel_workflows import (
     check_and_record_payment,
@@ -175,10 +176,14 @@ with st.container(border=True):
         st.info("No suppliers yet. Use **Add supplier** to record known bank details.")
     else:
         rows = []
+        risks = {item["supplier"]: item for item in all_supplier_risks()}
         for supplier in suppliers:
             summary = supplier_summary(supplier)
+            risk = risks[supplier.name]
             rows.append({
                 "Supplier": supplier.name,
+                "Risk": risk["score"],
+                "Main reason": next((r["reason"] for r in risk["reasons"] if r["points"]), "No risk signs"),
                 "Known IBAN": mask_iban(supplier.known_ibans[0]) if supplier.known_ibans else "—",
                 "Usual invoice": euro(summary["usual_amount"]),
                 "Last check": summary["last_check"].strftime("%d %b") if summary["last_check"] else "—",
@@ -192,7 +197,11 @@ with st.container(border=True):
             lambda column: status_colors if column.name == "Status" else [""] * len(column),
             axis=0,
         )
-        st.dataframe(styled, hide_index=True, width="stretch")
+        st.dataframe(
+            styled, hide_index=True, width="stretch",
+            column_config={"Risk": st.column_config.ProgressColumn(
+                "Risk", min_value=0, max_value=100, format="%d", help="0 = no risk signs, 100 = many")},
+        )
 
 # --- History for one supplier ------------------------------------------------------
 if suppliers:
@@ -200,7 +209,7 @@ if suppliers:
     names = list(supplier_by_name)
     with st.container(border=True):
         with st.container(horizontal=True, vertical_alignment="center"):
-            st.subheader("Bank detail history", anchor=False, width="stretch")
+            st.subheader("Supplier risk and history", anchor=False, width="stretch")
             history_name = st.selectbox(
                 "Supplier",
                 names,
@@ -209,6 +218,17 @@ if suppliers:
                 width=260,
             )
         supplier = supplier_by_name[history_name]
+        risk = next(item for item in all_supplier_risks() if item["supplier"] == history_name)
+        with st.container(horizontal=True, vertical_alignment="top"):
+            with st.container(width=200):
+                st.metric("Risk score", f"{risk['score']} / 100")
+                st.badge(f"{risk['level']} risk", color=risk["colour"])
+            with st.container(width="stretch"):
+                for item in risk["reasons"]:
+                    sign = f":red[+{item['points']}]" if item["points"] else ":green[✓]"
+                    st.markdown(f"{sign} {item['reason']}")
+                if not risk["reasons"]:
+                    st.markdown(":green[✓] No risk signs found")
         history = list(reversed(list_payment_checks(history_name, limit=12)))
         events = [(
             "On record",

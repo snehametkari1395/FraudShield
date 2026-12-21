@@ -49,4 +49,4 @@ def save_settings(values: dict[str, Any], username: str) -> None:
                 record.value = {"value": value}
                 record.updated_by = username
         session.commit()
-    add_audit_entry("settings_saved", "app_settings", 0, ", ".join(sorted(values)))
+    add_audit_entry("settings_saved", "app_settings", 0, ", ".join(sorted(values)), actor=username)

@@ -1,3 +1,4 @@
+import html
 import os
 import sys
 
@@ -13,7 +14,7 @@ from app.config import ORGANISATION_NAME
 from app.services.auth import admin_exists, authenticate_user, list_users, register_user
 
 st.set_page_config(
-    page_title="SentinelDesk",
+    page_title="FraudShield",
     page_icon=":material/security:",
     layout="wide",
 )
@@ -29,7 +30,7 @@ if st.session_state.pending_mfa_user is not None:
     from app.services.mfa import verify_totp
 
     pending = st.session_state.pending_mfa_user
-    st.title("SentinelDesk MFA")
+    st.title("FraudShield MFA")
     st.caption("Enter the 6-digit code from your authenticator app.")
     code = st.text_input("Authenticator code")
     if st.button("Verify", type="primary"):
@@ -45,7 +46,7 @@ if st.session_state.pending_mfa_user is not None:
     st.stop()
 
 if st.session_state.authenticated_user is None:
-    st.title("SentinelDesk sign in")
+    st.title("FraudShield")
     st.caption("Local security operations authentication protects this demo workspace.")
     sign_in_tab, sign_up_tab = st.tabs(["Sign in", "Create account"])
     with sign_in_tab:
@@ -97,85 +98,148 @@ role = st.session_state.authenticated_user.role
 personal = st.session_state.get("workspace") == "Personal"
 
 
-def make_page(file: str, title: str, icon: str, help_text: str, default: bool = False) -> st.Page:
-    return st.Page(os.path.join(PAGE_ROOT, file), title=title, icon=icon, default=default)
+ANALYST_ROLES = {"Admin", "Security analyst"}
+FINANCE_ROLES = {"Admin", "Finance"}
 
 
-overview = make_page("dashboard.py", "Overview", ":material/space_dashboard:", "", default=role != "Staff" and not personal)
-quick_check = make_page(
-    "sentinel_quick_check.py", "Check a message" if personal else "Quick check", ":material/search_check:", "",
-    default=role == "Staff" and not personal,
-)
-personal_home = make_page("personal_home.py", "Home", ":material/home:", "", default=personal)
-bills_page = make_page("obligations.py", "Bills", ":material/receipt_long:", "")
-inspect_page = make_page("sentinel_reports.py", "Inspect a message", ":material/mail_lock:", "")
-fraud_page = make_page("sentinel_suppliers.py", "Fraud & payments", ":material/payments:", "")
-copilot = make_page("chat.py", "Security copilot", ":material/forum:", "")
-investigation = make_page("sentinel_investigation.py", "Investigations", ":material/troubleshoot:", "")
-incidents_page = make_page("sentinel_incidents.py", "Incidents", ":material/emergency:", "")
-campaigns_page = make_page("sentinel_campaigns.py", "Campaigns", ":material/hub:", "")
-ai_ops_page = make_page("sentinel_ai_ops.py", "AI Ops", ":material/monitoring:", "")
+def make_page(file: str, title: str, icon: str, help_text: str = "", default: bool = False, url_path: str | None = None) -> st.Page:
+    return st.Page(
+        os.path.join(PAGE_ROOT, file), title=title, icon=icon, default=default,
+        help=help_text or None, url_path=url_path,
+    )
 
-supplier_document_pages = [
-    make_page("upload.py", "Upload document", ":material/upload_file:", ""),
-    make_page("documents.py", "Documents", ":material/folder:", ""),
-    make_page("obligations.py", "Payment deadlines", ":material/event_upcoming:", ""),
-    make_page("cases.py", "Invoice risk cases", ":material/gpp_maybe:", ""),
-    make_page("actions.py", "Approval queue", ":material/approval:", ""),
-]
 
+def badge(count: int, color: str = "orange") -> str:
+    """A small count after a menu label, only when something needs action."""
+    return f" :{color}-badge[{count}]" if count else ""
+
+
+# ---- Personal workspace: a short, separate menu -------------------------------
 if personal:
+    personal_home = make_page("personal_home.py", "Home", ":material/home:", default=True)
+    quick_check = make_page("sentinel_quick_check.py", "Check a message", ":material/search_check:")
+    bills_page = make_page("obligations.py", "Bills", ":material/receipt_long:")
     pages = {
         "": [
             personal_home,
             quick_check,
             bills_page,
-            make_page("upload.py", "Add a bill", ":material/upload_file:", ""),
-            make_page("documents.py", "My documents", ":material/folder:", ""),
+            make_page("upload.py", "Add a bill", ":material/upload_file:"),
+            make_page("documents.py", "My documents", ":material/folder:"),
         ],
     }
-elif role == "Staff":
-    pages = {
-        "": [quick_check, overview, inspect_page, make_page("sentinel_awareness.py", "Awareness", ":material/school:", ""), copilot],
-    }
-elif role == "Finance":
-    pages = {
-        "": [overview, fraud_page, inspect_page, copilot],
-        "Supplier documents": supplier_document_pages,
-        "Respond": [incidents_page],
-    }
+    page_links = {"quick_check": quick_check, "bills": bills_page}
+    search_index = []
+    home_page = personal_home
+    section_counts = {}
+
+# ---- Work workspace: each role sees only its own sections ---------------------
 else:
-    pages = {
-        "": [overview, inspect_page, fraud_page],
-        "Respond": [
-            investigation,
-            campaigns_page,
-            incidents_page,
-            make_page("sentinel_threats.py", "Threat intel", ":material/dataset:", ""),
-            make_page("sentinel_exposure.py", "Exposure monitor", ":material/radar:", ""),
-        ],
-        "People": [
-            quick_check,
-            make_page("sentinel_awareness.py", "Awareness", ":material/school:", ""),
-            make_page("sentinel_simulations.py", "Phishing tests", ":material/phishing:", ""),
-        ],
-        "Supplier documents": supplier_document_pages,
-        "System": [
-            copilot,
-            make_page("sentinel_reports_management.py", "Management reports", ":material/summarize:", ""),
-            ai_ops_page,
-            make_page("developer.py", "Settings", ":material/tune:", ""),
-        ],
+    from app.services.notifications import attention_counts
+
+    counts = attention_counts()
+    analyst = role in ANALYST_ROLES
+    finance = role in FINANCE_ROLES
+    if role == "Staff":
+        home_key = "quick_check"
+    elif analyst:
+        home_key = "overview"
+    else:
+        home_key = "fraud"
+
+    # key: (file, plain title, menu title, icon, help)
+    catalogue = {
+        "quick_check": ("sentinel_quick_check.py", "Quick check", "Quick check", ":material/search_check:",
+                        "Paste a message or link and get a plain answer."),
+        "my_reports": ("sentinel_my_reports.py", "My reports", "My reports", ":material/history:",
+                       "What you checked or reported, and what the security team did with it."),
+        "clicked": ("sentinel_clicked.py", "I clicked something", ":red[**I clicked something**]",
+                    ":material/emergency_home:",
+                    "Clicked a link, opened a file or typed a password? Get help now."),
+        "awareness": ("sentinel_awareness.py", "Awareness", "Awareness", ":material/school:",
+                      "Scam of the week, quizzes and near misses."),
+        "copilot": ("chat.py", "Security copilot", "Security copilot", ":material/forum:",
+                    "Ask about reports, incidents, campaigns and suppliers."),
+        "simulations": ("sentinel_simulations.py", "Phishing tests", "Phishing tests", ":material/phishing:",
+                        "Send harmless practice phishing emails and see results per department."),
+        "fraud": ("sentinel_suppliers.py", "Invoices & suppliers",
+                  "Invoices & suppliers" + badge(counts["payments"], "red"), ":material/payments:",
+                  "Check payment requests against known supplier bank details."),
+        "cases": ("cases.py", "Invoice risk cases", "Invoice risk cases", ":material/gpp_maybe:",
+                  "Invoices that were flagged and why."),
+        "documents": ("documents.py", "Supplier documents", "Supplier documents", ":material/folder:",
+                      "Saved invoices, contracts and letters."),
+        "upload": ("upload.py", "Upload document", "Upload document", ":material/upload_file:",
+                   "Add an invoice, contract or letter."),
+        "deadlines": ("obligations.py", "Payment deadlines", "Payment deadlines", ":material/event_upcoming:",
+                      "Upcoming payment and contract deadlines."),
+        "drafts": ("actions.py", "Document approvals", "Document approvals", ":material/approval:",
+                   "Drafted replies and actions on documents, waiting for approval."),
+        "overview": ("dashboard.py", "Overview", "Overview", ":material/space_dashboard:",
+                     "Reports, campaigns, incidents and payments at a glance."),
+        "inspect": ("sentinel_reports.py", "Inspect (advanced)", "Inspect (advanced)", ":material/mail_lock:",
+                    "Upload an .eml, PDF or link and watch each agent's finding."),
+        "investigation": ("sentinel_investigation.py", "Investigations", "Investigations", ":material/troubleshoot:",
+                          "Full evidence for one reported message."),
+        "campaigns": ("sentinel_campaigns.py", "Campaigns", "Campaigns" + badge(counts["campaigns"]), ":material/hub:",
+                      "Similar reports grouped into campaigns."),
+        "threats": ("sentinel_threats.py", "Threat intel", "Threat intel", ":material/dataset:",
+                    "Bad domains, IBANs and senders, plus threat feeds."),
+        "threat_log": ("sentinel_threat_log.py", "Threat log", "Threat log", ":material/table_view:",
+                       "Every check in one table: filter, search and export."),
+        "departments": ("sentinel_departments.py", "Departments", "Departments", ":material/domain:",
+                        "Reports, clicks and scams per department (no names)."),
+        "approvals": ("sentinel_approvals.py", "Approvals", "Approvals" + badge(counts["approvals"]),
+                      ":material/rule:", "Every action waiting for a human decision."),
+        "incidents": ("sentinel_incidents.py", "Incidents", "Incidents", ":material/emergency:",
+                      "Open incidents with owner, deadline, checklist and timeline."),
+        "exposure": ("sentinel_exposure.py", "Exposure monitor", "Exposure monitor", ":material/radar:",
+                     "Watched domains and leaked accounts."),
+        "reports": ("sentinel_reports_management.py", "Reports", "Reports", ":material/summarize:",
+                    "Weekly and monthly management reports."),
+        "ai_ops": ("sentinel_ai_ops.py", "AI Ops", "AI Ops", ":material/monitoring:",
+                   "Detection quality, drift and model costs."),
+        "settings": ("developer.py", "Developer settings", "Developer settings", ":material/tune:",
+                     "Model, tools, prompt, limits and evaluation."),
+        "users": ("admin_users.py", "Users & roles", "Users & roles", ":material/group:",
+                  "Who can sign in and what each role can do."),
+        "integrations": ("admin_integrations.py", "Integrations", "Integrations :gray-badge[Soon]",
+                         ":material/extension:", "Gmail, Outlook, Telegram and webhook connections (coming soon)."),
+        "audit": ("admin_audit.py", "Audit log", "Audit log", ":material/policy:",
+                  "Who did what, and when."),
     }
 
-# Pages other pages can jump to with st.switch_page.
-st.session_state["page_links"] = {
-    "inspect": inspect_page, "copilot": copilot, "fraud": fraud_page,
-    "quick_check": quick_check, "bills": bills_page,
-    **({"incidents": incidents_page} if role != "Staff" else {}),
-    **({"investigation": investigation, "campaigns": campaigns_page, "ai_ops": ai_ops_page}
-       if role in {"Admin", "Security analyst"} else {}),
-}
+    sections = {
+        "Check": ["quick_check", "my_reports", "clicked"],
+        "Learn": ["awareness", "copilot"] + (["simulations"] if analyst else []),
+    }
+    if finance:
+        sections["Finance"] = ["fraud", "cases", "documents", "upload", "deadlines", "drafts"]
+        if role == "Finance":
+            sections["Finance"].append("incidents")
+    if analyst:
+        sections["Security"] = ["overview", "inspect", "investigation", "threat_log", "campaigns", "threats",
+                                "departments", "approvals", "incidents", "exposure", "reports"]
+    if role == "Admin":
+        sections["Admin"] = ["ai_ops", "settings", "users", "integrations", "audit"]
+
+    page_links = {}
+    for keys in sections.values():
+        for key in keys:
+            file, _, title, icon, help_text = catalogue[key]
+            page_links[key] = make_page(file, title, icon, help_text, default=key == home_key)
+    pages = {name: [page_links[key] for key in keys] for name, keys in sections.items()}
+    search_index = [(catalogue[key][1], page) for key, page in page_links.items()]
+    home_page = page_links[home_key]
+    # Shown on a folded section, so waiting work is never hidden.
+    badge_keys = {"fraud": "payments", "campaigns": "campaigns", "approvals": "approvals"}
+    section_counts = {
+        name: sum(counts[badge_keys[key]] for key in keys if key in badge_keys)
+        for name, keys in sections.items()
+    }
+
+# Pages other pages can jump to with st.switch_page; only pages this role can open.
+st.session_state["page_links"] = page_links
 
 
 def notification_bell(user) -> None:
@@ -220,12 +284,73 @@ def notification_bell(user) -> None:
 def switch_workspace() -> None:
     st.session_state.workspace = st.session_state.workspace_choice
     st.session_state.workspace_switched = True
-    for key in ("quick_result", "quick_clicked", "quick_open"):
+    for key in ("quick_result", "quick_clicked", "quick_open", "quick_steps"):
         st.session_state.pop(key, None)
 
 
+def initials(name: str) -> str:
+    parts = [part for part in name.replace(".", " ").split() if part[:1].isalpha()]
+    return "".join(part[0] for part in parts[:2]).upper() or "?"
+
+
+def avatar(name: str) -> None:
+    from app.ui.style import palette
+
+    colours = palette()
+    st.html(
+        f'<div aria-hidden="true" style="width:34px;height:34px;border-radius:50%;'
+        f'background:{colours["teal"]}22;color:{colours["teal"]};display:flex;align-items:center;'
+        f'justify-content:center;font-weight:600;font-size:13px">{html.escape(initials(name))}</div>',
+        width="content",
+    )
+
+
+# The menu is drawn by hand below, so search sits on top and the emergency
+# page gets its own button; st.navigation still does the routing.
+page = st.navigation(pages, position="hidden")
+
 with st.sidebar:
     user = st.session_state.authenticated_user
+    if not personal:
+        from app.ui.search import search_dialog
+
+        if st.button("Search…", icon=":material/search:", width="stretch", shortcut="Ctrl+K",
+                     help="Find a domain, IBAN, sender, report, incident or page"):
+            search_dialog(user, search_index)
+
+    emergency = page_links.get("clicked")
+    # Long menus (analysts, admins) fold each section; the open page's section
+    # and Check stay open. Short menus (staff) stay flat.
+    foldable = sum(len(items) for items in pages.values()) > 8
+    for section, section_pages in pages.items():
+        links = [item for item in section_pages if item is not emergency]
+        if not foldable or not section:
+            with st.container(gap="xxsmall"):
+                if section:
+                    st.caption(section.upper())
+                for item in links:
+                    st.page_link(item, width="stretch")
+            continue
+        current = any(item.url_path == page.url_path for item in links)
+        waiting = section_counts.get(section, 0)
+        label = f"**{section}**" + (f" :orange-badge[{waiting}]" if waiting and not current else "")
+        with st.expander(
+            label, expanded=current or section == "Check", type="compact",
+            # A new key per page, so the section holding the open page unfolds
+            # after every navigation; folding by hand lasts while you stay.
+            key=f"nav_section_{section}_{page.url_path}",
+        ):
+            for item in links:
+                st.page_link(item, width="stretch")
+
+    if emergency is not None:
+        with st.container(border=True):
+            st.page_link(
+                emergency, label=":red[**I clicked something**]",
+                icon=":material/emergency_home:", width="stretch",
+            )
+
+    st.divider()
     with st.container(border=True, gap="xxsmall"):
         st.caption("WORKSPACE")
         if personal:
@@ -244,18 +369,19 @@ with st.sidebar:
             label_visibility="collapsed",
             width="stretch",
         )
-    with st.container(horizontal=True, vertical_alignment="center"):
+    with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+        avatar(user.display_name)
         st.markdown(f"**{user.display_name}**  \n:gray[{user.role}]", width="stretch")
         if not personal:
             notification_bell(user)
         if st.button("", icon=":material/logout:", help="Sign out", type="tertiary"):
             st.session_state.authenticated_user = None
             for key in ("seen_notifications", "workspace", "workspace_choice", "quick_result",
-                        "quick_clicked", "quick_open", "_chat_defaults_loaded"):
+                        "quick_clicked", "quick_open", "quick_steps", "_chat_defaults_loaded", "clicked_page_done",
+                        "global_search_query"):
                 st.session_state.pop(key, None)
             st.rerun()
 
-page = st.navigation(pages, position="sidebar")
 if st.session_state.pop("workspace_switched", False):
-    st.switch_page(personal_home if personal else (quick_check if role == "Staff" else overview))
+    st.switch_page(home_page)
 page.run()

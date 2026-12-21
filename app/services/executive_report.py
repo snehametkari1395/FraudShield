@@ -1,6 +1,6 @@
 """One-page monthly security summary for a director who is not a security expert.
 
-Every number comes from SentinelDesk records. Scams nobody reported are not
+Every number comes from FraudShield records. Scams nobody reported are not
 counted, and the page says so.
 """
 
@@ -208,8 +208,8 @@ def build_executive_pdf(summary: dict) -> bytes:
 
     pdf.setFillColor(muted)
     pdf.setFont("Helvetica", 8)
-    pdf.drawString(margin, 40, "Counts are reports staff sent to SentinelDesk; scams nobody reported are not included.")
-    pdf.drawString(margin, 28, f"Generated {datetime.now(timezone.utc):%d %b %Y} by SentinelDesk.")
+    pdf.drawString(margin, 40, "Counts are reports staff sent to FraudShield; scams nobody reported are not included.")
+    pdf.drawString(margin, 28, f"Generated {datetime.now(timezone.utc):%d %b %Y} by FraudShield.")
     pdf.showPage()
     pdf.save()
     return buffer.getvalue()
