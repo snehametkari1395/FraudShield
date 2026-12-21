@@ -1,0 +1,523 @@
+from datetime import date, datetime
+import os
+import time
+from collections import defaultdict
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
+
+from app.config import CHAT_MODEL, IMAGE_MODEL, OPENAI_API_KEY, VISION_MODEL, VOICE_MODEL
+from app.db import initialize_database
+from app.services.chat_agent import ask_agent
+from app.services.documents import (
+    create_action_draft,
+    create_reminder,
+    list_external_accounts,
+    list_action_drafts,
+    list_reminders,
+    list_subscriptions,
+    list_notifications,
+    get_budget_forecast,
+    get_evaluation_summary,
+    set_external_account_demo,
+    save_subscription,
+)
+from app.services.evaluation import run_synthetic_evaluation
+from app.services.sentinel import (
+    analyze_security_report,
+    create_incident,
+    list_incidents,
+    list_security_campaigns,
+    list_security_reports,
+    list_suppliers,
+    list_threat_indicators,
+    seed_sentinel_demo,
+    build_siem_events,
+    get_observability_summary,
+    get_security_evaluation,
+)
+from app.services.sentinel_reporting import (
+    build_sentinel_json_report,
+)
+from app.services.production_adapters import (
+    adapter_statuses,
+    post_siem_event,
+    submit_mailbox_report,
+    submit_sandbox_attachment,
+    lookup_abuseipdb_ip,
+    lookup_virustotal_hash,
+    send_browser_push,
+)
+from app.services.sentinel_evaluation import run_sentinel_evaluation
+from app.services.sentinel_simulations import record_simulation_click, training_page_html
+
+app = FastAPI(title="SentinelDesk API", version="0.1.0")
+
+RATE_LIMITS: dict[str, list[float]] = defaultdict(list)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:8501",
+        "http://127.0.0.1:8501",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-Sentinel-API-Key"],
+)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    now = time.monotonic()
+    client = request.client.host if request.client else "unknown"
+    timestamps = [
+        timestamp
+        for timestamp in RATE_LIMITS[client]
+        if now - timestamp < 60
+    ]
+    timestamps.append(now)
+    RATE_LIMITS[client] = timestamps
+    if len(timestamps) > 120:
+        raise HTTPException(status_code=429, detail="Too many requests.")
+    configured_key = os.getenv("SENTINELDESK_API_KEY", "")
+    if (
+        configured_key
+        and request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and request.url.path not in {"/docs", "/openapi.json"}
+        and request.headers.get("X-Sentinel-API-Key") != configured_key
+    ):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if "Content-Security-Policy" not in response.headers:
+        response.headers["Content-Security-Policy"] = "default-src 'self'"
+    return response
+
+
+@app.get("/simulation/{token}", response_class=HTMLResponse, include_in_schema=False)
+def phishing_test_landing(token: str):
+    """Training page for phishing-test links. Records the first click."""
+    result = record_simulation_click(token[:64])
+    page = training_page_html(result["template_key"] if result else None)
+    return HTMLResponse(
+        page,
+        status_code=200 if result else 404,
+        headers={
+            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+        },
+    )
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "live_models_configured": bool(OPENAI_API_KEY)}
+
+
+@app.get("/models")
+def models():
+    return {
+        "chat": CHAT_MODEL,
+        "vision": VISION_MODEL,
+        "voice": VOICE_MODEL,
+        "image": IMAGE_MODEL,
+    }
+
+
+@app.post("/chat")
+def chat(message: dict):
+    text = str(message.get("message", "")).strip()
+    if not text:
+        return {"answer": "Please enter a question.", "citations": []}
+    if not OPENAI_API_KEY:
+        return {
+            "answer": "Demo mode: configure OPENAI_API_KEY to enable the LangGraph agent.",
+            "citations": [],
+        }
+    initialize_database()
+    answer, citations = ask_agent(text, thread_id="api-default")
+    return {"answer": answer, "citations": citations}
+
+
+@app.post("/action-drafts")
+def add_action_draft(draft: dict):
+    try:
+        record = create_action_draft(
+            title=str(draft.get("title", "")),
+            action_type=str(draft.get("action_type", "Review")),
+            recipient=str(draft.get("recipient", "")),
+            subject=str(draft.get("subject", "")),
+            content=str(draft.get("content", "")),
+        )
+    except ValueError as error:
+        return {"error": str(error)}
+    return {"draft_id": record.id, "status": record.status}
+
+
+@app.get("/action-drafts")
+def action_drafts():
+    return [
+        {
+            "id": draft.id,
+            "title": draft.title,
+            "action_type": draft.action_type,
+            "status": draft.status,
+        }
+        for draft in list_action_drafts()
+    ]
+
+
+@app.get("/reminders")
+def reminders():
+    return [
+        {
+            "id": reminder.id,
+            "title": reminder.title,
+            "reminder_date": reminder.reminder_date.isoformat(),
+            "status": reminder.status,
+        }
+        for reminder in list_reminders()
+    ]
+
+
+@app.post("/reminders")
+def add_reminder(reminder: dict):
+    title = str(reminder.get("title", "")).strip()
+    raw_date = str(reminder.get("reminder_date", "")).strip()
+    if not title or not raw_date:
+        return {"error": "title and reminder_date are required"}
+    try:
+        reminder_at = datetime.fromisoformat(raw_date)
+        record = create_reminder(
+            title,
+            reminder_at,
+            document_id=reminder.get("document_id"),
+            obligation_id=reminder.get("obligation_id"),
+        )
+    except (TypeError, ValueError) as error:
+        return {"error": str(error)}
+    return {
+        "id": record.id,
+        "title": record.title,
+        "reminder_date": record.reminder_date.isoformat(),
+        "status": record.status,
+    }
+
+
+@app.get("/integrations")
+def integrations():
+    return [
+        {
+            "id": account.id,
+            "provider": account.provider,
+            "account_type": account.account_type,
+            "display_name": account.display_name,
+            "status": account.status,
+            "is_demo": account.is_demo,
+        }
+        for account in list_external_accounts()
+    ]
+
+
+@app.post("/integrations/demo")
+def connect_demo_integration(integration: dict):
+    provider = str(integration.get("provider", "")).strip()
+    account_type = str(integration.get("account_type", "Demo")).strip()
+    if not provider:
+        return {"error": "provider is required"}
+    account = set_external_account_demo(
+        provider,
+        account_type,
+        str(integration.get("display_name", provider)),
+    )
+    return {
+        "id": account.id,
+        "provider": account.provider,
+        "status": account.status,
+        "is_demo": account.is_demo,
+    }
+
+
+@app.get("/subscriptions")
+def subscriptions():
+    return [
+        {
+            "id": subscription.id,
+            "provider": subscription.provider,
+            "amount": subscription.amount,
+            "currency": subscription.currency,
+            "billing_cycle": subscription.billing_cycle,
+            "next_charge_date": (
+                subscription.next_charge_date.isoformat()
+                if subscription.next_charge_date
+                else None
+            ),
+            "status": subscription.status,
+        }
+        for subscription in list_subscriptions()
+    ]
+
+
+@app.post("/subscriptions")
+def add_subscription(subscription: dict):
+    try:
+        raw_date = subscription.get("next_charge_date")
+        next_charge = date.fromisoformat(raw_date) if raw_date else None
+        raw_amount = subscription.get("amount")
+        amount = float(raw_amount) if raw_amount is not None else None
+        record = save_subscription(
+            str(subscription.get("provider", "")),
+            amount,
+            str(subscription.get("currency", "EUR")),
+            str(subscription.get("billing_cycle", "Monthly")),
+            next_charge,
+        )
+    except (TypeError, ValueError) as error:
+        return {"error": str(error)}
+    return {
+        "id": record.id,
+        "provider": record.provider,
+        "status": record.status,
+    }
+
+
+@app.get("/notifications")
+def notifications():
+    return [
+        {
+            "id": item.id,
+            "category": item.category,
+            "title": item.title,
+            "detail": item.detail,
+            "severity": item.severity,
+            "status": item.status,
+        }
+        for item in list_notifications()
+    ]
+
+
+@app.get("/forecast")
+def forecast():
+    return get_budget_forecast(6)
+
+
+@app.get("/evaluation")
+def evaluation():
+    return get_evaluation_summary()
+
+
+@app.get("/benchmarks")
+def benchmarks():
+    return [
+        {
+            "name": item.name,
+            "metric": item.metric,
+            "value": item.value,
+            "note": item.note,
+        }
+        for item in run_synthetic_evaluation()
+    ]
+
+
+@app.get("/sentinel/reports")
+def sentinel_reports():
+    return [
+        {
+            "id": item.id,
+            "department": item.department,
+            "report_type": item.report_type,
+            "subject": item.subject,
+            "sender": item.sender,
+            "score": item.score,
+            "risk_level": item.risk_level,
+            "verdict": item.verdict,
+            "campaign_id": item.campaign_id,
+        }
+        for item in list_security_reports()
+    ]
+
+
+@app.post("/sentinel/reports")
+def create_security_report(report: dict):
+    try:
+        record = analyze_security_report(
+            reporter_name=str(report.get("reporter_name", "")),
+            department=str(report.get("department", "General")),
+            report_type=str(report.get("report_type", "Pasted message")),
+            subject=str(report.get("subject", "")),
+            sender=str(report.get("sender", "")),
+            reply_to=str(report.get("reply_to", "")),
+            body=str(report.get("body", "")),
+            raw_headers=str(report.get("raw_headers", "")),
+        )
+    except ValueError as error:
+        return {"error": str(error)}
+    return {
+        "id": record.id,
+        "score": record.score,
+        "risk_level": record.risk_level,
+        "verdict": record.verdict,
+        "campaign_id": record.campaign_id,
+    }
+
+
+@app.get("/sentinel/campaigns")
+def sentinel_campaigns():
+    return [
+        {
+            "id": item.id,
+            "title": item.title,
+            "severity": item.severity,
+            "report_count": item.report_count,
+            "department_count": item.department_count,
+            "status": item.status,
+        }
+        for item in list_security_campaigns()
+    ]
+
+
+@app.get("/sentinel/suppliers")
+def sentinel_suppliers():
+    return [
+        {
+            "id": item.id,
+            "name": item.name,
+            "known_domains": item.known_domains,
+            "known_ibans": item.known_ibans,
+            "document_count": item.document_count,
+        }
+        for item in list_suppliers()
+    ]
+
+
+@app.get("/sentinel/threats")
+def sentinel_threats():
+    return [
+        {
+            "id": item.id,
+            "type": item.indicator_type,
+            "value": item.value,
+            "source": item.source,
+            "confidence": item.confidence,
+            "status": item.status,
+        }
+        for item in list_threat_indicators()
+    ]
+
+
+@app.get("/sentinel/incidents")
+def sentinel_incidents():
+    return [
+        {
+            "id": item.id,
+            "title": item.title,
+            "severity": item.severity,
+            "status": item.status,
+            "report_ids": item.report_ids,
+        }
+        for item in list_incidents()
+    ]
+
+
+@app.post("/sentinel/incidents")
+def add_sentinel_incident(incident: dict):
+    try:
+        record = create_incident(
+            str(incident.get("title", "")),
+            str(incident.get("summary", "")),
+            str(incident.get("severity", "medium")),
+            [int(item) for item in incident.get("report_ids", [])],
+        )
+    except (TypeError, ValueError) as error:
+        return {"error": str(error)}
+    return {"id": record.id, "status": record.status}
+
+
+@app.post("/sentinel/demo")
+def sentinel_demo():
+    return seed_sentinel_demo()
+
+
+@app.get("/sentinel/management-report")
+def sentinel_management_report():
+    return build_sentinel_json_report().decode("utf-8")
+
+
+@app.get("/sentinel/evaluation")
+def sentinel_evaluation():
+    return get_security_evaluation()
+
+
+@app.get("/sentinel/observability")
+def sentinel_observability():
+    return get_observability_summary()
+
+
+@app.get("/sentinel/siem")
+def sentinel_siem():
+    return build_siem_events()
+
+
+@app.get("/sentinel/adapters")
+def sentinel_adapters():
+    return [
+        {
+            "name": item.name,
+            "enabled": item.enabled,
+            "mode": item.mode,
+            "detail": item.detail,
+        }
+        for item in adapter_statuses()
+    ]
+
+
+@app.post("/sentinel/siem/test")
+def sentinel_siem_test(event: dict):
+    return post_siem_event(event)
+
+
+@app.post("/sentinel/adapters/mailbox")
+def sentinel_mailbox_adapter(request: dict):
+    return submit_mailbox_report(str(request.get("source", "")))
+
+
+@app.post("/sentinel/adapters/sandbox")
+def sentinel_sandbox_adapter(request: dict):
+    return submit_sandbox_attachment(
+        str(request.get("filename", "")),
+        str(request.get("sha256", "")),
+    )
+
+
+@app.post("/sentinel/adapters/virustotal")
+def sentinel_virustotal_adapter(request: dict):
+    return lookup_virustotal_hash(str(request.get("sha256", "")))
+
+
+@app.post("/sentinel/adapters/abuseipdb")
+def sentinel_abuseipdb_adapter(request: dict):
+    return lookup_abuseipdb_ip(str(request.get("ip", "")))
+
+
+@app.post("/sentinel/adapters/push")
+def sentinel_push_adapter(request: dict):
+    subscription = request.get("subscription")
+    if not isinstance(subscription, dict):
+        return {"sent": False, "reason": "subscription is required"}
+    return send_browser_push(
+        subscription,
+        str(request.get("title", "SentinelDesk alert")),
+        str(request.get("body", "")),
+    )
+
+
+@app.get("/sentinel/evaluation/labelled")
+def sentinel_labelled_evaluation(threshold: int = 30):
+    threshold = max(0, min(100, threshold))
+    return run_sentinel_evaluation(threshold)

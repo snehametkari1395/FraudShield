@@ -1,0 +1,83 @@
+[client]
+# Hides developer options but keeps the menu with Settings > Light/Dark.
+toolbarMode = "viewer"
+
+# Shared look for both appearances; colours live in [theme.dark] / [theme.light].
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+headingFontSizes = ["1.75rem", "1.15rem", "1rem", "0.95rem", "0.9rem", "0.8rem"]
+headingFontWeights = [700, 650, 600, 600, 600, 600]
+metricValueFontSize = "2rem"
+metricValueFontWeight = 700
+baseRadius = "medium"
+buttonRadius = "medium"
+showWidgetBorder = true
+showSidebarBorder = true
+paddingTop = "1.5rem"
+paddingBottom = "2rem"
+
+# Dark security-console look: near-black surfaces, teal accent.
+[theme.dark]
+primaryColor = "#2dd4bf"
+linkColor = "#5eead4"
+backgroundColor = "#111418"
+secondaryBackgroundColor = "#1a1f26"
+textColor = "#e6e8eb"
+borderColor = "#2a313b"
+codeBackgroundColor = "#0c0f13"
+codeTextColor = "#e6e8eb"
+redColor = "#f87171"
+orangeColor = "#fb923c"
+yellowColor = "#fbbf24"
+greenColor = "#34d399"
+blueColor = "#60a5fa"
+violetColor = "#a78bfa"
+grayColor = "#9aa3ad"
+dataframeHeaderBackgroundColor = "#161a20"
+dataframeHeaderTextColor = "#9aa3ad"
+dataframeBorderColor = "#2a313b"
+chartCategoricalColors = ["#f87171", "#fbbf24", "#2dd4bf", "#60a5fa", "#a78bfa", "#fb923c", "#9aa3ad"]
+
+[theme.dark.sidebar]
+backgroundColor = "#0d1014"
+secondaryBackgroundColor = "#161a20"
+textColor = "#c9ced4"
+borderColor = "#22282f"
+primaryColor = "#2dd4bf"
+linkColor = "#5eead4"
+codeBackgroundColor = "#161a20"
+codeTextColor = "#c9ced4"
+
+# Light look: white surfaces, darker teal so text on it stays readable.
+[theme.light]
+primaryColor = "#0f766e"
+linkColor = "#0f766e"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6f8"
+textColor = "#111827"
+borderColor = "#e2e6ea"
+codeBackgroundColor = "#f4f6f8"
+codeTextColor = "#111827"
+redColor = "#dc2626"
+orangeColor = "#ea580c"
+yellowColor = "#ca8a04"
+greenColor = "#16a34a"
+blueColor = "#2563eb"
+violetColor = "#7c3aed"
+grayColor = "#6b7280"
+dataframeHeaderBackgroundColor = "#f4f6f8"
+dataframeHeaderTextColor = "#4b5563"
+dataframeBorderColor = "#e2e6ea"
+chartCategoricalColors = ["#dc2626", "#ca8a04", "#0f766e", "#2563eb", "#7c3aed", "#ea580c", "#6b7280"]
+
+[theme.light.sidebar]
+backgroundColor = "#f7f8fa"
+secondaryBackgroundColor = "#eef1f4"
+textColor = "#1f2937"
+borderColor = "#e2e6ea"
+primaryColor = "#0f766e"
+linkColor = "#0f766e"
+codeBackgroundColor = "#eef1f4"
+codeTextColor = "#1f2937"

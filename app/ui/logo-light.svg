@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40" viewBox="0 0 200 40">
+  <path d="M18 5l12 4.5v9c0 8-5.2 13.8-12 16.2C11.2 32.3 6 26.5 6 18.5v-9z" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M12.8 19.2l3.6 3.6 6.8-7.2" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="40" y="27" font-family="Inter, Segoe UI, sans-serif" font-size="19" font-weight="700" fill="#111827">SentinelDesk</text>
+</svg>

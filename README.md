@@ -1,0 +1,303 @@
+# SentinelDesk
+
+SentinelDesk is a local-first AI security operations platform for staff phishing
+reports, invoice fraud, campaign correlation, supplier intelligence, incident
+response, analyst approval, awareness and management reporting.
+
+It also keeps a local document workspace (invoices, contracts, letters) so
+supplier payment details, deadlines and provider history can be checked
+against new requests. Files and reviewed fields stay on the machine; an AI
+provider is used only after explicit consent.
+
+## SentinelDesk workflows
+
+- **Staff** report suspicious emails, messages, invoices or links and follow
+  their reports under *My reports*.
+- **Security analysts** filter the investigation queue, set verdicts, escalate
+  a report or a whole campaign into an incident, change incident status, and
+  add timeline notes. Each incident has an owner, a response deadline
+  (24h high, 72h medium, 7 days low; overdue incidents are flagged) and a
+  response checklist whose changes are written to the timeline.
+- **Phishing tests:** analysts send harmless fake phishing emails (four
+  templates) to a list of staff. Clicking the link opens a short training page
+  served by the API at `/simulation/<token>`; reporting the email through
+  SentinelDesk counts as a success and does not create a real campaign.
+  Results are shown per department; names are visible to analysts only.
+  SentinelDesk shows the messages but does not send email itself. Set
+  `SENTINEL_PUBLIC_URL` to an address staff can reach.
+- **Finance** checks a payment request (supplier, IBAN, sender, amount) against
+  supplier records and saved supplier documents before paying.
+- **The security copilot** can summarise the workspace, list and explain
+  reports, incidents and campaigns, search response playbooks, and verify
+  supplier payments. Reported message text is treated as untrusted evidence.
+- **Admins** manage users and roles. The first account becomes Admin; later
+  sign-ups start as Staff. Recovery:
+  `.venv\Scripts\python.exe -m app.services.auth set-role <username> Admin`.
+
+## Working features
+
+**Investigation**
+- Report suspicious emails, messages, invoices or links by pasting text or
+  uploading an `.eml` file
+- Deterministic checks first: SPF/DKIM/DMARC results, reply-to mismatches,
+  lookalike domains, URL and IP extraction, attachment type and SHA-256 hashes,
+  urgency/credential/payment language
+- LangGraph investigation: five checks run in parallel (sender, links,
+  attachments, language, scam type), then verdict and campaign; the report page
+  shows each step's finding live. MITRE ATT&CK mapping
+- Named scam types: password phishing, invoice fraud, CEO fraud, delivery,
+  job, tech-support, prize, extortion, tax/government, bank, QR-code and
+  malware scams, each with plain advice for staff
+- Lookalike-domain detection against well-known brands, supplier domains and
+  your own watched domains (look-alike characters such as micros0ft or
+  northstar-rnedical, small typos, brand or own names inside other domains
+  such as medsupply-gmbh)
+- Sender checks: a brand in the display name on the wrong domain ("DHL" from
+  dhl-zoll.example), "IT"/"HR" writing from outside, a doctor or director on a
+  free-mail address, links in text messages (also without http://), QR-code
+  and remote-access requests from strangers, risky attachments (macro files,
+  .iso, .html, archives from unknown senders)
+- Verified mail from your own or a known supplier's domain (SPF, DKIM and
+  DMARC pass) counts wording like "password" or "bank details" at half weight
+- Verdicts are Malicious / Suspicious / Needs review, with an evidence list;
+  links are always shown defanged
+- Optional external lookups (Google Safe Browsing, URLhaus, VirusTotal,
+  AbuseIPDB, OTX) when API keys are configured
+
+**Response**
+- Campaign grouping of similar reports, with escalation to an incident
+- Incidents with status, owner, response deadline, checklist, timeline notes,
+  proposed actions that need analyst approval, and a NIS2 review tag
+- Response playbooks with search
+- Local threat-indicator store
+
+**Payment fraud**
+- Supplier records with known domains and IBANs
+- Payment-request check: unknown supplier, invalid or changed IBAN, lookalike
+  sender domain, unusual amount
+- Fraud & payments page: a blocked payment shows what changed (bank details
+  on file vs on the invoice), a phone-verification task, and two decisions:
+  "Confirm fraud" (blocks the sender, opens an incident) or "Change is genuine"
+  (adds the new IBAN to the supplier). Bank detail history per supplier
+- "Money protected" on the Overview counts only payments that were stopped
+- Supplier documents (invoices, contracts) as evidence: upload, review,
+  IBAN/duplicate/amount checks and payment deadlines
+
+**Exposure Monitor**
+- Scans your own domains using public information: SPF and DMARC (can your
+  domain be faked?), website certificate expiry, registered lookalike domains,
+  and actively exploited vulnerabilities (CISA KEV) in the software you list
+- Every finding has a severity and a plain fix; live progress while scanning;
+  score history
+- Daily automatic scan via the Celery scheduler (`scheduler` service in Docker
+  Compose). Breached-account checks need `HIBP_API_KEY`
+
+**People**
+- Staff see their own reports with a plain-language status, and an
+  "I already clicked a link" button with immediate steps
+- Awareness: scam of the week from real reports, a 5-question quiz built
+  from real reported messages, department risk (threats, phishing-test clicks,
+  quiz scores; never per person) and near-miss explanations
+- Phishing tests with a training page and per-department results
+
+**AI copilot**
+- LangGraph agent (OpenAI or Anthropic) with 15 tools over reports,
+  incidents, campaigns, playbooks, supplier checks, the security score and
+  exposure findings ("what should we fix first?"), and documents
+- Human approval before any proposed action; conversation memory in SQLite
+- Reported email text is passed as untrusted data, never as instructions
+- Local mode without an API key: document search only
+
+**Platform**
+- Login with roles (Admin, Security analyst, Finance, Staff), Argon2 password
+  hashing and optional TOTP two-step login
+- Audit log of every action and approval
+- Dark UI with an Overview page: security score (0-100, explains every lost
+  point), today's messages, 14-day threat chart, threat types, live threat
+  feed, active campaigns, recent checks and things waiting for approval
+- "Load demo scenario" fills an empty database with a realistic hospital
+  example (St. Marien Klinik, `.example` domains only) and is marked
+  "Demo data"
+- PDF/JSON management reports, plus a one-page monthly PDF for the director
+  (scams reported, payments stopped, incidents, security score, top scam
+  types, three asks) with an on-screen preview
+- Investigation page: a safe copy of the message with links defanged and
+  suspicious parts highlighted, how the score was built point by point, one
+  evidence card per check, and a diagram of the investigation steps
+- Quick check: a phone-sized page for staff with one "Check a message" button,
+  a plain answer and an "I already clicked" button that opens an incident
+  when someone typed a password, opened a file or shared bank details
+- Threat intel: campaign timeline and a clickable graph linking scam domains,
+  bank accounts, senders, campaigns and reports
+- Incidents: suggested playbook steps (one click adds them to the checklist),
+  a visual timeline, an approval queue across all incidents, and a draft
+  NIS2 report (24 h / 72 h / one-month deadlines, defanged indicators, bank
+  accounts masked) to download for legal review
+- Notification bell: new campaigns (two or more reports), actions waiting for
+  approval, overdue incidents assigned to you, and drift alerts (catch rate
+  falling between test runs, analysts often overruling verdicts)
+- Personal mode: a Work/Personal switch with a simple home page for bills,
+  your own scam checks and a Family Guardian contact. Guardian alerts are
+  recorded on screen only; nothing is sent
+- Light and dark mode (Settings menu, top right)
+- Settings: model provider (OpenAI, Claude or a local OpenAI-compatible model
+  such as Ollama), temperature, max tokens, a switch per copilot tool, the
+  system prompt, daily token and monthly cost limits, usage, evaluation,
+  audit, users and roles
+- Copilot answers show which tools were used and which playbooks were cited
+- AI Ops page: runs a labelled test set of 96 hand-written messages (56 scams
+  across all 12 types, 40 normal hospital emails and texts, 24 of them in
+  German) plus 16 prompt-injection tests, or a separate 80-message practice
+  set (32 in German) used while
+  improving the rules through the real detector in a throwaway database,
+  and shows catch rate, false alarms, precision, results per scam type, every
+  mistake, and run history. Also shows real-use signals: analyst agreement,
+  staff disagreements, copilot calls and ratings
+- Retrieval evaluation (hit rate, MRR, Ragas metrics)
+- FastAPI API, encrypted backup and restore, data retention setting,
+  Docker Compose with Redis and a Celery worker
+
+## Similar tools and how SentinelDesk differs
+
+| Tool | Type | Focus |
+|---|---|---|
+| [Abnormal Security](https://abnormal.ai) | Commercial | AI detection of phishing and business email compromise |
+| [IRONSCALES](https://ironscales.com) | Commercial | Phishing detection and staff reporting |
+| [KnowBe4 PhishER](https://www.knowbe4.com/products/phisher) | Commercial | Triage of user-reported emails |
+| [Cofense Triage](https://cofense.com) | Commercial | Clustering and triage of reported phishing |
+| [Microsoft Security Copilot](https://www.microsoft.com/security/business/ai-machine-learning/microsoft-security-copilot) | Commercial | AI assistant for security analysts |
+| [Eftsure](https://eftsure.com) | Commercial | Supplier bank-detail verification before payment |
+| [TheHive](https://strangebee.com/thehive) / [Cortex](https://github.com/TheHive-Project/Cortex) | Open source | Incident response case management and analysers |
+| [ThePhish](https://github.com/emalderson/ThePhish) | Open source | Phishing email analysis on top of TheHive and Cortex |
+| [MISP](https://www.misp-project.org) | Open source | Threat intelligence sharing |
+| [Sublime Security](https://sublime.security) | Open detection rules | Email security detection rules |
+| [Shuffle](https://shuffler.io) | Open source | Security automation (SOAR) |
+
+Each of these covers one part of the problem. SentinelDesk combines phishing
+triage, supplier payment fraud checks, campaign grouping and incident response
+(including NIS2 tagging) in one self-hosted tool sized for hospitals and small
+organisations. Fact checks (domains, IBANs, authentication results) are plain
+code; the LLM only explains and summarises, so email text cannot argue it out
+of a fact. Every response action needs analyst approval.
+
+## Important current limitations
+
+- **The AI copilot has not been tested against a live API key yet.** Without a
+  key it runs in local mode (document search only).
+- **Storage is SQLite.** PostgreSQL with pgvector is the planned upgrade.
+  Document search combines keyword (BM25-style) ranking with simple local
+  vectors, not model embeddings.
+- **No live mailbox connection.** Staff paste or upload emails; the Gmail and
+  Microsoft 365 connectors are configuration placeholders.
+- **External threat lookups need API keys.** Without them, checks are local
+  only.
+- **Phishing tests don't send email.** SentinelDesk prepares the messages; they
+  are sent from the organisation's own mail system.
+- **NIS2:** the report is a draft. Whether an incident must be reported, and
+  what is sent to the BSI, needs legal and compliance review.
+- **German wording** is now covered (urgency, passwords, payments, threats,
+  and each scam type). On the 24 German test messages, which were written
+  before the German rules and kept aside, it catches 13 of 14 scams (up from
+  9) with no false alarms. The same person wrote the rules and the messages,
+  so real-world results will be lower.
+- **Personal mode shares the bill list** with the supplier documents pages;
+  bills are not yet separated per person.
+- **Detection is rule-based and misses things.** On the test set (2026-12-v2,
+  96 messages) it catches 52 of 56 scams (93%) with no false alarms (0 of 40).
+  It still misses a plain message with just a link from a new domain, a
+  "staff survey reward" link, and zip files (it can't look inside them).
+  Verified mail from a hacked internal or supplier account is scored more
+  leniently. The sets are small and synthetic, and the English test set's
+  first results were seen before the rules were improved; see the AI Ops page.
+- Risk scores are triage signals for a human analyst, not final verdicts.
+
+## Quick start on Windows
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+py -m pip install --upgrade pip
+py -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` to `.env` to enable the AI copilot
+and document extraction. Everything else works without a key. Start the UI:
+
+```powershell
+py -m streamlit run app/ui/streamlit_app.py --server.port 8501
+```
+
+Optionally start the API in a second terminal:
+
+```powershell
+py -m uvicorn app.api.main:app --reload --port 8000
+```
+
+Or use Docker Compose:
+
+```powershell
+docker compose up --build
+```
+
+- Streamlit: http://localhost:8501
+- API docs: http://localhost:8000/docs
+
+The SQLite database is created as `paperpilot.db` in the working directory
+(the project's earlier name, kept so existing data keeps working). It is
+ignored by Git because it can contain personal data.
+
+The first account you create becomes Admin; later sign-ups start as Staff.
+To try everything quickly, open the Security dashboard as Admin and click
+"Load demo scenario".
+
+## Model configuration
+
+Model IDs are configurable in `.env`:
+
+- `OPENAI_CHAT_MODEL=gpt-6.2-sol`
+- `ANTHROPIC_CHAT_MODEL=claude-opus-5-5` (the picker also offers
+  `claude-sonnet-5-5`, `claude-haiku-5-5` and `claude-fable-5-2`)
+- `OPENAI_CHAT_MODEL_OPTIONS` / `ANTHROPIC_CHAT_MODEL_OPTIONS`: optional
+  comma-separated extra choices for the model picker
+- `OPENAI_VISION_MODEL=gpt-6.3-astra`, `OPENAI_VOICE_MODEL=gpt-live-1.1`,
+  `OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst`
+
+- `LOCAL_LLM_BASE_URL` (for example `http://localhost:11434/v1` for Ollama)
+  and `LOCAL_CHAT_MODEL=llama3.1` add a "Local" provider that needs no key
+
+Only providers with an API key (or a local URL) are offered. Token and cost
+limits are set under Settings → Limits; the copilot stops before calling a
+model once a limit is reached. Temperature applies to OpenAI only,
+because current Claude models do not accept sampling parameters. Claude requests
+enable server-side refusal fallbacks. Model availability depends on your API
+account.
+
+## Optional tasks (Sprint 3 brief)
+
+| Level | Task | Where |
+|---|---|---|
+| Easy | LLM critique (usability, security, prompts) | [docs/CRITIQUE.md](docs/CRITIQUE.md) |
+| Easy | Agent personality | Copilot → Chat preferences → Response style |
+| Easy | Choose from a list of LLMs | Copilot → Chat preferences → AI model; System settings → Models |
+| Easy | Model settings (temperature, max tokens) | System settings → Models |
+| Easy | Interactive help | Copilot → Help guide (offline topic matcher, `app/services/help_guide.py`) |
+| Medium | Token usage and cost | System settings → Usage (recorded on every chat call) |
+| Medium | Short/long-term memory | LangGraph SQLite checkpointer per thread; provider history and feedback lessons persist |
+| Medium | External-API tool | Google Safe Browsing URL reputation and RDAP domain-age tools |
+| Medium | Authentication and personalisation | Local accounts, roles, TOTP MFA, per-user feedback lessons, response style |
+| Medium | Response rating feedback loop | Helpful / Needs improvement (with comment) under each answer |
+| Medium | 5+ tools with enable/disable UI | 15 tools, toggled in Copilot → Chat tools or System settings → Tools |
+| Medium | Multi-model support | OpenAI and Anthropic (Claude) providers |
+| Medium | Security guards; separate developer settings | Prompt-injection check, upload signature validation, consent gate, human approval for external actions |
+| Hard | Agentic RAG | `search_documents` reports retrieval quality; the agent reformulates and searches again when results are weak |
+| Hard | Observability | LangSmith tracing when `LANGSMITH_API_KEY` is set; local token/latency/cost metrics |
+| Hard | Evaluation report (Ragas) | [docs/EVALUATION.md](docs/EVALUATION.md), System settings → Evaluation |
+| Hard | Agent that learns from feedback | Poorly rated questions and comments become prompt lessons for that user |
+| Hard | External data enrichment | Safe Browsing and RDAP lookups during investigations and chat |
+
+## Tests
+
+```powershell
+.venv\Scripts\python.exe -m pytest -q
+```
