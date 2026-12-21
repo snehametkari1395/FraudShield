@@ -156,5 +156,5 @@ def audit_log() -> None:
     from app.services.threat_log import to_csv
 
     st.download_button("Download CSV", to_csv(shown, ["Time", "Who", "What", "Area", "Item", "Detail"]),
-                       file_name="sentineldesk-audit-log.csv",
+                       file_name="fraudshield-audit-log.csv",
                        mime="text/csv", icon=":material/download:")

@@ -99,7 +99,7 @@ with json_left:
     st.download_button(
         "Download management JSON",
         data=build_sentinel_json_report(),
-        file_name="sentineldesk-management.json",
+        file_name="fraudshield-management.json",
         mime="application/json",
         width="stretch",
     )
@@ -109,7 +109,7 @@ with pdf_right:
         st.download_button(
             "Download management PDF",
             data=pdf,
-            file_name="sentineldesk-management.pdf",
+            file_name="fraudshield-management.pdf",
             mime="application/pdf",
             width="stretch",
         )
@@ -139,7 +139,7 @@ siem_events = build_siem_events()
 st.download_button(
     "Download SIEM JSON Lines",
     data="\n".join(json.dumps(item) for item in siem_events),
-    file_name="sentineldesk-siem.jsonl",
+    file_name="fraudshield-siem.jsonl",
     mime="application/x-ndjson",
     width="stretch",
 )

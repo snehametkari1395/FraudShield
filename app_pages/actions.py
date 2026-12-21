@@ -132,7 +132,7 @@ with tabs[1]:
             st.download_button(
                 "Download draft evidence",
                 evidence,
-                file_name=f"paperpilot-draft-{selected.id}.json",
+                file_name=f"fraudshield-draft-{selected.id}.json",
                 mime="application/json",
                 icon=":material/download:",
                 width="stretch",

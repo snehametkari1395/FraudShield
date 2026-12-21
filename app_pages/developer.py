@@ -430,7 +430,7 @@ with tabs[5]:
         st.download_button(
             "Download evidence report (JSON)",
             json.dumps(report, indent=2, ensure_ascii=True),
-            file_name="paperpilot-evidence.json",
+            file_name="fraudshield-evidence.json",
             mime="application/json",
             icon=":material/download:",
             width="stretch",
@@ -463,7 +463,7 @@ with tabs[5]:
         st.download_button(
             "Download obligations (CSV)",
             csv_buffer.getvalue(),
-            file_name="paperpilot-obligations.csv",
+            file_name="fraudshield-obligations.csv",
             mime="text/csv",
             icon=":material/table:",
             width="stretch",
@@ -568,7 +568,7 @@ with tabs[8]:
         st.download_button(
             "Download AI evaluation report (JSON)",
             serialize_ai_evaluation_report(report),
-            file_name="sentineldesk-ai-evaluation.json",
+            file_name="fraudshield-ai-evaluation.json",
             mime="application/json",
             icon=":material/download:",
             width="stretch",
@@ -626,7 +626,7 @@ with tabs[9]:
         st.download_button(
             "Download encrypted backup",
             st.session_state.encrypted_backup,
-            file_name="paperpilot-workspace.backup",
+            file_name="fraudshield-workspace.backup",
             mime="application/octet-stream",
             width="stretch",
         )

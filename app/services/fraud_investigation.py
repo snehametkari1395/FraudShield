@@ -46,7 +46,7 @@ def check_safe_browsing(urls: Iterable[str]) -> dict[str, str]:
         f"?key={SAFE_BROWSING_API_KEY}"
     )
     body = {
-        "client": {"clientId": "paperpilot", "clientVersion": "1.0"},
+        "client": {"clientId": "fraudshield", "clientVersion": "1.0"},
         "threatInfo": {
             "threatTypes": [
                 "MALWARE",
