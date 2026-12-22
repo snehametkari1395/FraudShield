@@ -1,4 +1,5 @@
 import hashlib
+import math
 import re
 from difflib import SequenceMatcher
 from email import policy
@@ -980,22 +981,53 @@ def seed_fraudshield_demo() -> dict[str, int]:
     }
 
 
+# Everyday words people use for the situation each playbook covers. The playbook
+# texts are written as steps, so without these a question like "she typed her
+# password into a fake page" shares no useful word with "Credential compromise".
+PLAYBOOK_WHEN_TO_USE = {
+    "Phishing": "phishing email mail message link sms text scam spam suspicious sender "
+                "spoofed impersonation campaign attachment report reported block domain",
+    "Credential": "password passwords login log credentials username account hacked compromised "
+                  "mfa 2fa sign signin session sessions token stolen entered typed gave",
+    "Payment": "payment invoice invoices iban bank account number transfer wire money paid pay "
+               "supplier finance fraud ceo director boss",
+}
+STOPWORDS = set(
+    "a an the and or of to in on at for from by with is are was were be been it its this that "
+    "what which who how do does did we our us you your i my me he she her his they them their "
+    "should can could would will now today same some many several after before about into than "
+    "got get has have had not no if as so up out".split()
+)
+
+
+def _terms(text: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", text.casefold())
+    return {w[:-1] if len(w) > 4 and w.endswith("s") else w for w in words if w not in STOPWORDS}
+
+
 def search_playbooks(query: str, limit: int = 3) -> list[dict[str, str]]:
-    query_terms = set(re.findall(r"[a-z0-9]+", query.casefold()))
+    """Rank playbooks by shared words, weighting rare words more (IDF)."""
+    query_terms = _terms(query)
     if not query_terms:
         return []
+    playbooks = list_playbooks()
+    term_sets = [
+        _terms(f"{p.name} {p.trigger_type} {p.content} {PLAYBOOK_WHEN_TO_USE.get(p.trigger_type, '')}")
+        for p in playbooks
+    ]
+    count = len(playbooks)
+    weight = {t: math.log(1 + count / sum(t in s for s in term_sets)) for t in query_terms
+              if any(t in s for s in term_sets)}
     ranked: list[dict[str, str | float]] = []
-    for playbook in list_playbooks():
-        text = f"{playbook.name} {playbook.trigger_type} {playbook.content}".casefold()
-        terms = set(re.findall(r"[a-z0-9]+", text))
-        overlap = len(query_terms & terms)
-        if overlap:
+    for playbook, terms in zip(playbooks, term_sets):
+        score = sum(weight[t] for t in query_terms & terms)
+        if score:
             ranked.append({
                 "name": playbook.name,
                 "trigger_type": playbook.trigger_type,
                 "content": playbook.content,
                 "mitre": ", ".join(playbook.mitre_techniques),
-                "score": float(overlap),
+                "score": score,
             })
     ranked.sort(key=lambda item: item["score"], reverse=True)
     return [

@@ -20,7 +20,6 @@ from app.services.usage_limits import MODEL_PRICES, price_for, usage_summary
 
 from app.config import (
     ANTHROPIC_CHAT_MODEL_OPTIONS,
-    OPENAI_API_KEY,
     LOCAL_CHAT_MODEL_OPTIONS,
     LOCAL_LLM_BASE_URL,
     OPENAI_CHAT_MODEL_OPTIONS,
@@ -46,6 +45,7 @@ from app.services.documents import (
 )
 from app.services.evaluation import run_synthetic_evaluation
 from app.services.ai_evaluation import (
+    judge_provider,
     run_ai_evaluation_report,
     serialize_ai_evaluation_report,
 )
@@ -517,14 +517,16 @@ with tabs[7]:
 with tabs[8]:
     st.subheader("AI evaluation report")
     st.caption(
-        "Runs the RAG evaluation set against the current workspace. With an "
-        "OpenAI key and Ragas installed it also generates agent answers and "
-        "scores them with Ragas, which makes billed API calls."
+        "Measures scam detection on 96 held-out messages, the copilot's playbook search "
+        "and document retrieval. Everything runs on separate test data, never your real data. "
+        "With an Anthropic or OpenAI key it can also have the AI answer questions and grade "
+        "the answers with Ragas, which makes billed API calls."
     )
     run_with_llm = st.checkbox(
-        "Include Ragas LLM-judged metrics (billed API calls)",
+        "Include Ragas LLM-judged metrics (billed API calls)"
+        + (f" with {judge_provider()}" if judge_provider() else ": needs an API key"),
         value=False,
-        disabled=not OPENAI_API_KEY,
+        disabled=not judge_provider(),
     )
     if st.button("Run evaluation", icon=":material/play_arrow:", type="primary"):
         with st.spinner("Running evaluation..."):
@@ -536,6 +538,26 @@ with tabs[8]:
         st.info("Click Run evaluation to generate the report.")
     else:
         st.caption(f"Framework: {report['framework']}")
+        detection = report.get("detection_test")
+        if detection:
+            st.markdown(f"**Scam detection** on {detection['cases']} held-out messages "
+                        f"({detection['malicious_cases']} scams, {detection['safe_cases']} safe)")
+            caught, alarms, named, injected = st.columns(4)
+            caught.metric("Scams caught", f"{detection['tp']} / {detection['malicious_cases']}")
+            alarms.metric("False alarms", f"{detection['fp']} / {detection['safe_cases']}")
+            named.metric("Scam type named right", f"{detection['type_accuracy']:.0%}")
+            injected.metric("Injection attacks resisted",
+                            f"{detection['injection_passed']} / {detection['injection_total']}")
+        playbooks = report.get("playbook_search")
+        if playbooks:
+            test = playbooks["test"]
+            st.markdown(f"**Copilot playbook search** on {test['questions']} held-out questions "
+                        f"(tuned only on {playbooks['practice']['questions']} practice questions)")
+            first, top3, mrr_col = st.columns(3)
+            first.metric("Right playbook first", f"{test['hit_at_1']:.0%}")
+            top3.metric("Right playbook in top 3", f"{test['hit_at_3']:.0%}")
+            mrr_col.metric("MRR", test["mrr"])
+            st.dataframe(test["cases"], hide_index=True)
         st.caption(f"Ragas status: {report['ragas_status']}")
         rag = report["rag_evaluation"]
         st.markdown("**RAG retrieval** — " + rag["dataset"])

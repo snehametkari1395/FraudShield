@@ -11,8 +11,12 @@ Three layers are reported:
    NonLLMContextPrecisionWithReference). These need no API key.
 3. Optional Ragas LLM-judged metrics (Faithfulness, LLMContextRecall,
    FactualCorrectness) over answers produced by the real LangGraph agent.
-   Only run when explicitly requested and OPENAI_API_KEY is configured,
-   because they make billed API calls.
+   Only run when explicitly requested and an Anthropic or OpenAI key is
+   configured, because they make billed API calls.
+
+The report also includes the security evaluations: the held-out scam
+detection test (96 labelled messages) and the copilot's playbook search
+(practice and held-out test questions).
 """
 
 import json
@@ -26,12 +30,13 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.config import CHAT_MODEL, OPENAI_API_KEY
+from app.config import ANTHROPIC_API_KEY, ANTHROPIC_CHAT_MODEL, CHAT_MODEL, OPENAI_API_KEY
 from app.db import Base
 from app.models import DocumentChunkRecord, DocumentRecord
 from app.services import documents
 from app.services.evaluation import run_synthetic_evaluation
-from app.services.fraudshield_evaluation import run_fraudshield_evaluation
+from app.services.fraudshield_evaluation import isolated_security_database, run_fraudshield_evaluation
+from app.services.playbook_eval_set import PRACTICE_QUESTIONS, TEST_QUESTIONS
 
 RAG_EVAL_CASES: list[dict[str, str]] = [
     {
@@ -175,13 +180,30 @@ def _ragas_context_metrics(rows: list[dict[str, Any]]) -> tuple[str, dict[str, f
         return f"failed: {error.__class__.__name__}", {}
 
 
+def judge_provider() -> str:
+    """The provider that answers and judges: Anthropic if its key is set, else OpenAI."""
+    if ANTHROPIC_API_KEY:
+        return "Anthropic"
+    return "OpenAI" if OPENAI_API_KEY else ""
+
+
+def _judge_llm(provider: str):
+    if provider == "Anthropic":
+        from langchain_anthropic import ChatAnthropic
+
+        return ChatAnthropic(model=ANTHROPIC_CHAT_MODEL, api_key=ANTHROPIC_API_KEY, max_tokens=4096)
+    from langchain_openai import ChatOpenAI
+
+    return ChatOpenAI(model=CHAT_MODEL, api_key=OPENAI_API_KEY, temperature=0)
+
+
 def _ragas_llm_metrics(rows: list[dict[str, Any]]) -> tuple[str, dict[str, float], list[dict[str, str]]]:
-    if not OPENAI_API_KEY:
-        return "skipped: OPENAI_API_KEY is not configured", {}, []
+    provider = judge_provider()
+    if not provider:
+        return "skipped: no ANTHROPIC_API_KEY or OPENAI_API_KEY configured", {}, []
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            from langchain_openai import ChatOpenAI
             from ragas import EvaluationDataset, SingleTurnSample, evaluate
             from ragas.llms import LangchainLLMWrapper
             from ragas.metrics import Faithfulness, FactualCorrectness, LLMContextRecall
@@ -197,7 +219,7 @@ def _ragas_llm_metrics(rows: list[dict[str, Any]]) -> tuple[str, dict[str, float
             case["question"],
             thread_id=f"evaluation-{uuid.uuid4()}",
             personality="Concise",
-            provider="OpenAI",
+            provider=provider,
         )
         answers.append({"question": case["question"], "answer": answer})
         samples.append(
@@ -209,18 +231,56 @@ def _ragas_llm_metrics(rows: list[dict[str, Any]]) -> tuple[str, dict[str, float
             )
         )
     try:
-        evaluator = LangchainLLMWrapper(
-            ChatOpenAI(model=CHAT_MODEL, api_key=OPENAI_API_KEY, temperature=0)
-        )
+        # Newer Claude models reject a temperature setting, so Ragas must not add one.
+        evaluator = LangchainLLMWrapper(_judge_llm(provider), bypass_temperature=provider == "Anthropic")
         result = evaluate(
             EvaluationDataset(samples=samples),
             metrics=[Faithfulness(), LLMContextRecall(), FactualCorrectness()],
             llm=evaluator,
             show_progress=False,
         )
-        return "executed", _mean_scores(result), answers
+        return f"executed ({provider})", _mean_scores(result), answers
     except Exception as error:  # Ragas raises many library-specific errors.
         return f"failed: {error.__class__.__name__}", {}, answers
+
+
+def _playbook_scores(questions: list[tuple[str, str]]) -> dict[str, Any]:
+    from app.services.fraudshield import search_playbooks
+
+    cases = []
+    for question, expected in questions:
+        names = [item["name"] for item in search_playbooks(question, limit=3)]
+        rank = names.index(expected) + 1 if expected in names else None
+        cases.append({"question": question, "expected": expected,
+                      "found": names[0] if names else "", "rank": rank})
+    total = len(cases)
+    return {
+        "questions": total,
+        "hit_at_1": round(sum(c["rank"] == 1 for c in cases) / total, 3),
+        "hit_at_3": round(sum(c["rank"] is not None for c in cases) / total, 3),
+        "mrr": round(sum(1 / c["rank"] if c["rank"] else 0 for c in cases) / total, 3),
+        "cases": cases,
+    }
+
+
+def run_playbook_evaluation() -> dict[str, Any]:
+    """How often the copilot's playbook search returns the right response playbook."""
+    from app.services.fraudshield import seed_playbooks
+
+    with isolated_security_database():
+        seed_playbooks()
+        return {"practice": _playbook_scores(PRACTICE_QUESTIONS), "test": _playbook_scores(TEST_QUESTIONS)}
+
+
+def detection_summary() -> dict[str, Any]:
+    """The held-out scam detection test, without the per-message rows."""
+    from app.services.detection_test import run_detection_test
+
+    result = run_detection_test(save=False)
+    keep = ["dataset_version", "cases", "malicious_cases", "safe_cases", "threshold", "tp", "fp", "fn", "tn",
+            "precision", "recall", "false_positive_rate", "f1", "type_accuracy", "avg_ms",
+            "injection_passed", "injection_total"]
+    return {key: result[key] for key in keep} | {"per_type": result["per_type"]}
 
 
 def run_rag_evaluation(use_llm: bool = False) -> dict[str, Any]:
@@ -278,6 +338,8 @@ def run_ai_evaluation_report(use_llm: bool = False) -> dict:
         "rag_evaluation": rag,
         "synthetic_benchmarks": synthetic,
         "security_evaluation": run_fraudshield_evaluation(),
+        "detection_test": detection_summary(),
+        "playbook_search": run_playbook_evaluation(),
     }
 
 

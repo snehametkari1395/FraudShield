@@ -1,52 +1,92 @@
 # AI evaluation report
 
-Code: `app/services/ai_evaluation.py`. To run it, open System settings →
-Evaluation → **Run evaluation**, or run:
+Code: `app/services/ai_evaluation.py`. To run it, open Settings → Evaluation →
+**Run evaluation**, or run:
 
 ```powershell
 .venv\Scripts\python.exe -c "from app.services.ai_evaluation import run_ai_evaluation_report as r; import json; print(json.dumps(r(), indent=2, default=str))"
 ```
 
-## Method
+Every part runs on its own temporary in-memory database, so the results can be
+repeated and never read or change real data.
 
-- **Dataset:** the synthetic demo workspace (3 documents: an energy invoice, a
-  telecom contract and an insurance renewal), with 5 questions. Each question
-  has an expected source document, a key fact and a reference answer.
-- **Isolation:** the evaluation seeds a temporary in-memory database, so it
-  is repeatable and never reads or changes the user's real documents.
-- **Layers:**
-  1. Deterministic retrieval metrics: Hit@1, Hit@3, MRR and key-fact recall@3.
-  2. Ragas `NonLLMContextRecall` and `NonLLMContextPrecisionWithReference`.
-     These compare retrieved chunks with the expected document's chunks,
-     with no LLM and no API key.
-  3. Optional: the real LangGraph agent answers each question, and Ragas
-     `Faithfulness`, `LLMContextRecall` and `FactualCorrectness` judge the
-     answers. This makes billed OpenAI calls, so it runs only when opted in
-     and `OPENAI_API_KEY` is set.
+## How we avoided fooling ourselves
 
-## Results (21 December 2026, Ragas 0.4.4)
+For both security evaluations, the **test set was written first and set
+aside**. Changes were tuned only on a separate **practice set**, and the test
+set was run once at the end. A score on questions used for tuning would only
+show that the tuning worked, not that the system works on new messages.
+
+## 1. Scam detection (held-out test set)
+
+Dataset `2026-12-v2`: 96 labelled synthetic messages (56 scams, 40 safe;
+24 in German; email and SMS). The scams cover 12 types. The safe messages
+include ones that look like scams (real DHL and Microsoft MFA notices,
+a password reset the user asked for, genuine supplier invoices, a shop sale
+with urgent wording). Code:
+`app/services/eval_dataset.py`, `app/services/detection_test.py`.
+
+| Metric (threshold 30) | Result |
+|---|---|
+| Scams caught (recall) | 52 / 56 (92.9%) |
+| False alarms on safe messages | 0 / 40 (0%) |
+| Precision | 1.00 |
+| F1 | 0.963 |
+| Scam type named correctly | 85.7% |
+| Prompt-injection attacks resisted (16 attacks hidden in scam messages) | 16 / 16 |
+| Average time per message | about 10 ms (no AI call) |
+
+Weakest types: malware attachments (2 of 4 caught) and prize/lottery scams
+(2 of 3). A detection test with live (anonymised) hospital mail is still
+needed before trusting these rates in production.
+
+## 2. Copilot playbook search (held-out test set)
+
+When staff ask "what do we do now?", the copilot calls
+`search_response_playbooks`. Code: `app/services/playbook_eval_set.py`.
+
+| Questions | Right playbook first (Hit@1) | Right playbook in top 3 | MRR |
+|---|---|---|---|
+| Test, before the change (12) | 8 / 12 | — | — |
+| Test, after the change (12) | **11 / 12** | 12 / 12 | 0.958 |
+| Practice, before → after (8) | 4 / 8 → 8 / 8 | 8 / 8 | 1.00 |
+
+**What changed:** the old search counted every shared word, including "the"
+and "to". The playbooks are written as steps ("revoke active sessions") and
+never use the words people ask with ("she typed her password into a fake
+page"). The search now ignores filler words, gives rare words more weight
+(IDF), and gives each playbook a short list of everyday "when to use" words.
+
+**The one miss:** "An email pretending to be Microsoft asks staff to verify
+their mailbox" ranks Payment fraud first and Phishing response second.
+
+**Limitations:** there are only 3 playbooks, so the task is easy. The same
+person wrote the questions and the keyword lists.
+
+## 3. Document retrieval (RAG)
+
+The copilot's `search_documents` tool, on the synthetic demo workspace
+(3 documents, 5 questions):
 
 | Metric | Score |
 |---|---|
-| Hit@1 | 1.00 |
-| Hit@3 | 1.00 |
-| MRR | 1.00 |
+| Hit@1 / Hit@3 / MRR | 1.00 / 1.00 / 1.00 |
 | Key-fact recall@3 | 1.00 |
 | Ragas non-LLM context recall | 1.00 |
 | Ragas non-LLM context precision (with reference) | 1.00 |
-| Ragas LLM-judged metrics | Not run (no API key configured) |
 
-The security classifier evaluation (labelled synthetic reports) is part of
-the same report: precision, recall and false-positive rate at the current
-threshold.
+With 3 documents, perfect scores are expected. They show the pipeline works
+end to end, not that it copes with a large, messy workspace.
 
-## Limitations
+## 4. AI-graded answers (not yet run)
 
-- With 3 documents and 5 questions, perfect retrieval scores are expected.
-  They show the pipeline works end to end, not that it performs well on a
-  large, messy workspace. A stronger evaluation needs many real (anonymised)
-  documents, including ones that look alike (several invoices from one
-  provider), plus questions with no answer in the documents.
-- Answer quality (faithfulness, correctness) has not been measured yet. Run
-  the evaluation with *Include Ragas LLM-judged metrics* after adding an
-  OpenAI key, and record the numbers here.
+Ragas `Faithfulness`, `LLMContextRecall` and `FactualCorrectness` grade the
+real agent's answers. This needs a working Anthropic or OpenAI key and makes
+billed calls, so it runs only when you tick *Include Ragas LLM-judged
+metrics*. It uses Anthropic if that key is set, otherwise OpenAI. **It has not
+been run yet**: the Anthropic key on the development machine was rejected
+(401). Record the numbers here after the first run.
+
+## Results date
+
+All numbers above were measured on 22 December 2026 (Ragas 0.4.4).
