@@ -6,7 +6,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.pdfgen import canvas
 
-from app.services.sentinel import (
+from app.services.fraudshield import (
     list_analyst_feedback,
     list_incidents,
     list_security_campaigns,
@@ -14,7 +14,7 @@ from app.services.sentinel import (
 )
 
 
-def build_sentinel_json_report() -> bytes:
+def build_fraudshield_json_report() -> bytes:
     reports = list_security_reports()
     campaigns = list_security_campaigns()
     incidents = list_incidents()
@@ -65,8 +65,8 @@ def build_sentinel_json_report() -> bytes:
     return json.dumps(payload, indent=2, ensure_ascii=True).encode("utf-8")
 
 
-def build_sentinel_pdf_report() -> bytes:
-    payload = json.loads(build_sentinel_json_report())
+def build_fraudshield_pdf_report() -> bytes:
+    payload = json.loads(build_fraudshield_json_report())
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4)
     width, height = A4

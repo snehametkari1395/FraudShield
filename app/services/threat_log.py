@@ -5,7 +5,7 @@ import io
 import re
 from datetime import date, datetime, timezone
 
-from app.services.sentinel import extract_domain, extract_sender_address, list_security_campaigns, list_security_reports
+from app.services.fraudshield import extract_domain, extract_sender_address, list_security_campaigns, list_security_reports
 from app.services.sender_signals import link_hosts
 from app.services.threat_classifier import label_for
 

@@ -1,6 +1,6 @@
 """Token and cost limits for the AI copilot, checked before every model call."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
@@ -14,6 +14,9 @@ MODEL_PRICES: dict[str, tuple[float, float]] = {
     "claude-opus-5-5": (4.0, 20.0),
     "claude-sonnet-5-5": (2.0, 10.0),
     "claude-haiku-5-5": (0.10, 0.50),
+    # Published list price at the time of writing; other OpenAI models use the
+    # default price an admin sets under Settings > Limits.
+    "gpt-6.3-astra": (8.0, 40.0),
 }
 
 
@@ -75,3 +78,51 @@ def check_usage_limits(local_models: set[str] | None = None) -> None:
 
 def _utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def call_cost(row: ModelUsageRecord, local_models: set[str] | None = None) -> float:
+    price_in, price_out = price_for(row.model, local_models)
+    return (row.input_tokens * price_in + row.output_tokens * price_out) / 1_000_000
+
+
+def usage_rows(days: int = 30, now: datetime | None = None, local_models: set[str] | None = None) -> list[dict]:
+    """Every model call in the last ``days`` days, newest first, with its cost."""
+    now = now or datetime.now(timezone.utc)
+    since = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = sorted(_usage_since(since), key=lambda row: _utc(row.created_at), reverse=True)
+    return [
+        {
+            "time": _utc(row.created_at),
+            "day": _utc(row.created_at).date(),
+            "model": row.model,
+            "provider": row.provider or "Unknown",
+            "person": row.username or "Unknown",
+            "feature": row.operation,
+            "input_tokens": row.input_tokens,
+            "output_tokens": row.output_tokens,
+            "tokens": row.input_tokens + row.output_tokens,
+            "cost": call_cost(row, local_models),
+            "latency_ms": row.latency_ms,
+            "success": bool(row.success),
+        }
+        for row in rows
+    ]
+
+
+def usage_breakdown(rows: list[dict], key: str) -> list[dict]:
+    """Calls, tokens, cost and speed per ``key`` (model, provider, person or feature)."""
+    groups: dict[str, list[dict]] = {}
+    for row in rows:
+        groups.setdefault(row[key], []).append(row)
+    result = [
+        {
+            key: name,
+            "calls": len(items),
+            "tokens": sum(item["tokens"] for item in items),
+            "cost": sum(item["cost"] for item in items),
+            "avg_latency_ms": round(sum(item["latency_ms"] for item in items) / len(items)),
+            "success_rate": sum(item["success"] for item in items) / len(items),
+        }
+        for name, items in groups.items()
+    ]
+    return sorted(result, key=lambda item: item["cost"], reverse=True)

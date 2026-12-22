@@ -1,0 +1,19 @@
+# Keep secrets, local data and tooling out of the image.
+.env
+.env.*
+!.env.example
+.git
+.venv
+__pycache__/
+*.pyc
+.pytest_cache/
+.streamlit/secrets.toml
+*.db
+*.sqlite
+fraudshield-chroma/
+fraudshield-cache/
+paperpilot*
+sentinel-cache/
+archive/
+docs/
+tests/

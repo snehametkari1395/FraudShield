@@ -4,6 +4,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
+from app.config import local_path
 from app.db import SessionLocal
 from app.models import DocumentChunkRecord, DocumentRecord
 
@@ -20,7 +21,7 @@ def _local_embedding(text: str, dimensions: int = 128) -> list[float]:
 
 
 # Where the local vector index lives; tests point this at a temporary folder.
-CHROMA_PATH = Path.cwd() / "paperpilot-chroma"
+CHROMA_PATH = Path.cwd() / local_path("fraudshield-chroma")
 
 
 def _get_collection():
@@ -31,8 +32,12 @@ def _get_collection():
     data_path = Path(CHROMA_PATH)
     data_path.mkdir(parents=True, exist_ok=True)
     client = chromadb.PersistentClient(path=str(data_path))
+    # Indexes built before the rename used the old collection name; rename it once.
+    names = {getattr(item, "name", item) for item in client.list_collections()}
+    if "fraudshield_documents" not in names and "paperpilot_documents" in names:
+        client.get_collection("paperpilot_documents").modify(name="fraudshield_documents")
     return client.get_or_create_collection(
-        name="paperpilot_documents",
+        name="fraudshield_documents",
         metadata={"hnsw:space": "cosine"},
     )
 

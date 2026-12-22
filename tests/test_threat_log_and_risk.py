@@ -6,13 +6,13 @@ from unittest.mock import patch
 
 from app.db import SessionLocal  # noqa: F401  (patched by use_memory_database)
 from app.models import SupplierRecord
-from app.services import department_risk, sentinel, supplier_risk, threat_log
+from app.services import department_risk, fraudshield, supplier_risk, threat_log
 from app.services.documents import list_audit_entries
 from tests.memory_db import use_memory_database
 
 
 def scam(department="Nursing", body=None, sender="it-support@helpdesk-reset.example", subject="Password expires today"):
-    return sentinel.analyze_security_report(
+    return fraudshield.analyze_security_report(
         reporter_name="Test", department=department, report_type="Email",
         subject=subject, sender=sender, reply_to="",
         body=body or "URGENT: your password expires today. Log in at https://helpdesk-reset.example/login now.",
@@ -112,9 +112,9 @@ class AuditWhoTests(unittest.TestCase):
 
     def test_action_decision_records_who(self):
         report = scam()
-        incident = sentinel.create_incident("Phishing", "Fake login page.", "high", [report.id])
+        incident = fraudshield.create_incident("Phishing", "Fake login page.", "high", [report.id])
         self.assertTrue(incident.proposed_actions, "incident should come with playbook actions")
-        self.assertTrue(sentinel.update_incident_action(incident.id, 0, "Approved", author="alice"))
+        self.assertTrue(fraudshield.update_incident_action(incident.id, 0, "Approved", author="alice"))
         entry = next(e for e in list_audit_entries() if e.action == "action_approved")
         self.assertEqual(entry.actor, "alice")
 

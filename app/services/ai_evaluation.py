@@ -31,7 +31,7 @@ from app.db import Base
 from app.models import DocumentChunkRecord, DocumentRecord
 from app.services import documents
 from app.services.evaluation import run_synthetic_evaluation
-from app.services.sentinel_evaluation import run_sentinel_evaluation
+from app.services.fraudshield_evaluation import run_fraudshield_evaluation
 
 RAG_EVAL_CASES: list[dict[str, str]] = [
     {
@@ -277,7 +277,7 @@ def run_ai_evaluation_report(use_llm: bool = False) -> dict:
         "ragas_metrics": ragas_metrics,
         "rag_evaluation": rag,
         "synthetic_benchmarks": synthetic,
-        "security_evaluation": run_sentinel_evaluation(),
+        "security_evaluation": run_fraudshield_evaluation(),
     }
 
 

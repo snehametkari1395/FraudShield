@@ -14,7 +14,9 @@ from datetime import date, datetime, timedelta, timezone
 import pymupdf
 from openai import OpenAI
 from PIL import Image
-from sqlalchemy import cast, func, or_, select, String
+from sqlalchemy import String, cast, func, or_, select
+from sqlalchemy import delete as sql_delete
+from sqlalchemy import update as sql_update
 from sqlalchemy.orm import defer
 
 from app.config import EMBEDDING_MODEL, OPENAI_API_KEY, VISION_MODEL
@@ -806,41 +808,19 @@ def delete_document(document_id: int) -> bool:
         if record is None:
             return False
         provider_name = record.provider
-        for obligation in session.scalars(
-            select(ObligationRecord).where(ObligationRecord.document_id == document_id)
-        ):
-            session.delete(obligation)
-        for assessment in session.scalars(
-            select(RiskAssessmentRecord).where(
-                RiskAssessmentRecord.document_id == document_id
-            )
-        ):
-            session.delete(assessment)
-        for chunk in session.scalars(
-            select(DocumentChunkRecord).where(
-                DocumentChunkRecord.document_id == document_id
-            )
-        ):
-            embedding = session.scalar(
-                select(EmbeddingRecord).where(
-                    EmbeddingRecord.chunk_id == chunk.id
-                )
-            )
-            if embedding is not None:
-                session.delete(embedding)
-            session.delete(chunk)
-        for note in session.scalars(
-            select(DocumentNoteRecord).where(
-                DocumentNoteRecord.document_id == document_id
-            )
-        ):
-            session.delete(note)
-        for reminder in session.scalars(
-            select(ReminderRecord).where(
-                ReminderRecord.document_id == document_id
-            )
-        ):
-            session.delete(reminder)
+        # Children first, in the order their foreign keys require. PostgreSQL
+        # enforces these links; SQLite usually does not, so the order matters there.
+        obligation_ids = select(ObligationRecord.id).where(ObligationRecord.document_id == document_id)
+        chunk_ids = select(DocumentChunkRecord.id).where(DocumentChunkRecord.document_id == document_id)
+        session.execute(sql_delete(ReminderRecord).where(
+            or_(ReminderRecord.document_id == document_id, ReminderRecord.obligation_id.in_(obligation_ids))
+        ))
+        session.execute(sql_delete(EmbeddingRecord).where(EmbeddingRecord.chunk_id.in_(chunk_ids)))
+        for model in (DocumentChunkRecord, DocumentNoteRecord, RiskAssessmentRecord, ObligationRecord):
+            session.execute(sql_delete(model).where(model.document_id == document_id))
+        # Drafts are kept as history, without the deleted document.
+        session.execute(sql_update(ActionDraftRecord).where(ActionDraftRecord.document_id == document_id)
+                        .values(document_id=None))
         session.delete(record)
         _refresh_provider_profile(session, provider_name)
         session.commit()
@@ -1300,12 +1280,16 @@ def record_model_usage(
     output_tokens: int = 0,
     latency_ms: int = 0,
     success: bool = True,
+    provider: str = "",
+    username: str = "",
 ) -> None:
     with SessionLocal() as session:
         session.add(
             ModelUsageRecord(
                 model=model[:100],
                 operation=operation[:40],
+                provider=provider[:40],
+                username=username[:100],
                 input_tokens=max(0, input_tokens),
                 output_tokens=max(0, output_tokens),
                 latency_ms=max(0, latency_ms),

@@ -7,8 +7,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db import Base
-from app.services import documents, exposure_monitor, sentinel, sentinel_simulations
-from app.services.sentinel import analyze_security_report
+from app.services import documents, exposure_monitor, fraudshield, fraudshield_simulations
+from app.services.fraudshield import analyze_security_report
 
 
 @contextmanager
@@ -23,7 +23,7 @@ def isolated_security_database() -> Iterator[None]:
     )
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    modules = (sentinel, documents, sentinel_simulations, exposure_monitor)
+    modules = (fraudshield, documents, fraudshield_simulations, exposure_monitor)
     originals = [module.SessionLocal for module in modules]
     for module in modules:
         module.SessionLocal = factory
@@ -86,12 +86,12 @@ LABELLED_CASES = [
 ]
 
 
-def run_sentinel_evaluation(threshold: int = 30) -> dict:
+def run_fraudshield_evaluation(threshold: int = 30) -> dict:
     with isolated_security_database():
-        return _run_sentinel_evaluation(threshold)
+        return _run_fraudshield_evaluation(threshold)
 
 
-def _run_sentinel_evaluation(threshold: int) -> dict:
+def _run_fraudshield_evaluation(threshold: int) -> dict:
     actual_positive = []
     predicted_positive = []
     false_positives = 0

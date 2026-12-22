@@ -2,8 +2,8 @@
 
 import streamlit as st
 
-from app.services.sentinel import list_security_reports
-from app.services.sentinel_workflows import filter_security_reports, report_status_message
+from app.services.fraudshield import list_security_reports
+from app.services.fraudshield_workflows import filter_security_reports, report_status_message
 from app.services.threat_classifier import label_for
 from app.ui.style import page_header
 

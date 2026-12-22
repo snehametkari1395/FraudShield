@@ -1,6 +1,6 @@
 import unittest
 
-from app.services import sentinel
+from app.services import fraudshield
 from app.services.exposure_monitor import save_target
 from app.services.sender_signals import attachment_signals, context_signals, link_hosts
 from tests.memory_db import use_memory_database
@@ -58,11 +58,11 @@ class VerifiedSenderTests(unittest.TestCase):
 
     def test_verified_internal_mail_about_passwords_is_not_flagged(self):
         body = "Passwords need 14 characters from January. You'll change your password at next login."
-        verified = sentinel.analyze_security_report(
+        verified = fraudshield.analyze_security_report(
             reporter_name="t", department="IT", report_type="Email", subject="Password rules",
             sender="IT <it@hospital.example>", reply_to="", body=body, raw_headers=PASS,
         )
-        spoofed = sentinel.analyze_security_report(
+        spoofed = fraudshield.analyze_security_report(
             reporter_name="t", department="IT", report_type="Email", subject="Password rules",
             sender="IT <it@hospital-it.example>", reply_to="", body=body,
         )
@@ -70,7 +70,7 @@ class VerifiedSenderTests(unittest.TestCase):
         self.assertGreater(spoofed.score, verified.score)
 
     def test_hidden_own_name_in_other_domain_is_a_lookalike(self):
-        found = sentinel.find_lookalike_domains(["hospital-portal.example"], ["hospital.example"])
+        found = fraudshield.find_lookalike_domains(["hospital-portal.example"], ["hospital.example"])
         self.assertEqual(found[0]["imitates"], "hospital.example")
 
 

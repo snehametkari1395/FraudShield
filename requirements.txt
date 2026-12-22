@@ -3,6 +3,7 @@ uvicorn[standard]>=0.34
 streamlit>=1.57
 langgraph>=0.2
 langgraph-checkpoint-sqlite>=2.0
+langgraph-checkpoint-postgres>=2.0
 langchain-openai>=0.3
 langchain-anthropic>=0.3
 openai>=1.70

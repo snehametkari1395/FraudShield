@@ -5,9 +5,9 @@ the others and every lost point has a plain-language reason.
 """
 
 from app.services.exposure_monitor import latest_scans
-from app.services.sentinel import list_incidents, list_security_campaigns, list_security_reports
-from app.services.sentinel_simulations import department_test_results
-from app.services.sentinel_workflows import incident_deadline_status
+from app.services.fraudshield import list_incidents, list_security_campaigns, list_security_reports
+from app.services.fraudshield_simulations import department_test_results
+from app.services.fraudshield_workflows import incident_deadline_status
 
 
 def _part(area: str, lost: float, cap: int, reason: str, page: str) -> dict:

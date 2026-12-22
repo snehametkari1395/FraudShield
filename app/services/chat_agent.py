@@ -2,6 +2,7 @@ import json
 import os
 import re
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,7 @@ from app.services.fraud_investigation import (
     extract_indicators,
     investigate_message,
 )
-from app.services.sentinel import (
+from app.services.fraudshield import (
     defang_url as defang,
     list_incidents,
     list_security_campaigns,
@@ -47,7 +48,7 @@ from app.services.sentinel import (
     search_playbooks,
 )
 from app.services.threat_classifier import label_for
-from app.services.sentinel_workflows import (
+from app.services.fraudshield_workflows import (
     get_security_report,
     verify_payment_request,
 )
@@ -590,7 +591,7 @@ def _create_chat_model(
 
 
 def _build_graph(
-    checkpointer: SqliteSaver,
+    checkpointer: Any,
     model: Any = None,
     enabled_tools: list[str] | None = None,
     personality: str = "Professional",
@@ -712,6 +713,7 @@ def _record_usage(
     started: float,
     success: bool = True,
     start_index: int | None = None,
+    username: str = "",
 ) -> None:
     if start_index is None:
         start_index = 1 + max(
@@ -732,6 +734,8 @@ def _record_usage(
         output_tokens=output_tokens,
         latency_ms=int((time.monotonic() - started) * 1000),
         success=success,
+        provider=provider,
+        username=username,
     )
 
 
@@ -747,7 +751,28 @@ def _check_provider_key(provider: str) -> None:
 
 
 def _checkpoint_path() -> str:
-    return str(Path.cwd() / "paperpilot-checkpoints.sqlite")
+    from app.config import local_path
+
+    return str(Path.cwd() / local_path("fraudshield-checkpoints.sqlite"))
+
+
+@contextmanager
+def _checkpointer():
+    """Conversation memory: in PostgreSQL when the app runs on it, else a local SQLite file."""
+    from app.config import POSTGRES_URL
+
+    if POSTGRES_URL:
+        from langgraph.checkpoint.postgres import PostgresSaver
+
+        # SQLAlchemy URLs name the driver (postgresql+psycopg://); libpq does not.
+        conninfo = re.sub(r"^postgresql\+\w+://", "postgresql://", POSTGRES_URL)
+        with PostgresSaver.from_conn_string(conninfo) as saver:
+            saver.setup()
+            yield saver
+        return
+    with SqliteSaver.from_conn_string(_checkpoint_path()) as saver:
+        saver.setup()
+        yield saver
 
 
 def ask_agent(
@@ -763,8 +788,7 @@ def ask_agent(
 ) -> tuple[str, list[dict[str, Any]]]:
     _check_provider_key(provider)
     started = time.monotonic()
-    with SqliteSaver.from_conn_string(_checkpoint_path()) as checkpointer:
-        checkpointer.setup()
+    with _checkpointer() as checkpointer:
         graph = _build_graph(
             checkpointer,
             enabled_tools=enabled_tools,
@@ -785,7 +809,7 @@ def ask_agent(
     answer = _final_answer(messages)
     if not answer.strip():
         raise RuntimeError("The chat model returned an empty response.")
-    _record_usage(messages, provider, model_name, started)
+    _record_usage(messages, provider, model_name, started, username=username)
     return answer, citations
 
 
@@ -803,8 +827,7 @@ def ask_agent_with_pending_approval(
     _check_provider_key(provider)
     started = time.monotonic()
     config = {"configurable": {"thread_id": thread_id}}
-    with SqliteSaver.from_conn_string(_checkpoint_path()) as checkpointer:
-        checkpointer.setup()
+    with _checkpointer() as checkpointer:
         graph = _build_graph(
             checkpointer,
             enabled_tools=enabled_tools,
@@ -819,7 +842,7 @@ def ask_agent_with_pending_approval(
         snapshot = graph.get_state(config)
 
     messages = result["messages"]
-    _record_usage(messages, provider, model_name, started)
+    _record_usage(messages, provider, model_name, started, username=username)
     for task in getattr(snapshot, "tasks", ()) or ():
         for pending in getattr(task, "interrupts", ()) or ():
             value = getattr(pending, "value", None)
@@ -851,8 +874,7 @@ def resume_pending_action(
     _check_provider_key(provider)
     started = time.monotonic()
     config = {"configurable": {"thread_id": thread_id}}
-    with SqliteSaver.from_conn_string(_checkpoint_path()) as checkpointer:
-        checkpointer.setup()
+    with _checkpointer() as checkpointer:
         graph = _build_graph(
             checkpointer,
             enabled_tools=enabled_tools,
@@ -868,7 +890,7 @@ def resume_pending_action(
         if getattr(graph.get_state(config), "next", ()):
             return "The action is still awaiting approval."
     messages = result["messages"]
-    _record_usage(messages, provider, model_name, started, start_index=previous_count)
+    _record_usage(messages, provider, model_name, started, start_index=previous_count, username=username)
     return _final_answer(messages, "The approval decision was processed.")
 
 

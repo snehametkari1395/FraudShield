@@ -24,7 +24,7 @@ from app.services.documents import (
     save_subscription,
 )
 from app.services.evaluation import run_synthetic_evaluation
-from app.services.sentinel import (
+from app.services.fraudshield import (
     analyze_security_report,
     create_incident,
     list_incidents,
@@ -32,13 +32,13 @@ from app.services.sentinel import (
     list_security_reports,
     list_suppliers,
     list_threat_indicators,
-    seed_sentinel_demo,
+    seed_fraudshield_demo,
     build_siem_events,
     get_observability_summary,
     get_security_evaluation,
 )
-from app.services.sentinel_reporting import (
-    build_sentinel_json_report,
+from app.services.fraudshield_reporting import (
+    build_fraudshield_json_report,
 )
 from app.services.production_adapters import (
     adapter_statuses,
@@ -49,8 +49,8 @@ from app.services.production_adapters import (
     lookup_virustotal_hash,
     send_browser_push,
 )
-from app.services.sentinel_evaluation import run_sentinel_evaluation
-from app.services.sentinel_simulations import record_simulation_click, training_page_html
+from app.services.fraudshield_evaluation import run_fraudshield_evaluation
+from app.services.fraudshield_simulations import record_simulation_click, training_page_html
 
 app = FastAPI(title="FraudShield API", version="0.1.0")
 
@@ -65,7 +65,7 @@ app.add_middleware(
         "http://127.0.0.1:3000",
     ],
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-Sentinel-API-Key"],
+    allow_headers=["Content-Type", "X-FraudShield-API-Key", "X-Sentinel-API-Key"],
 )
 
 
@@ -82,12 +82,15 @@ async def security_headers(request: Request, call_next):
     RATE_LIMITS[client] = timestamps
     if len(timestamps) > 120:
         raise HTTPException(status_code=429, detail="Too many requests.")
-    configured_key = os.getenv("SENTINELDESK_API_KEY", "")
+    from app.config import _env
+
+    configured_key = _env("FRAUDSHIELD_API_KEY")
     if (
         configured_key
         and request.method in {"POST", "PUT", "PATCH", "DELETE"}
         and request.url.path not in {"/docs", "/openapi.json"}
-        and request.headers.get("X-Sentinel-API-Key") != configured_key
+        # X-Sentinel-API-Key is the header's name before the FraudShield rename.
+        and (request.headers.get("X-FraudShield-API-Key") or request.headers.get("X-Sentinel-API-Key")) != configured_key
     ):
         raise HTTPException(status_code=401, detail="Invalid or missing API key.")
     response = await call_next(request)
@@ -325,8 +328,8 @@ def benchmarks():
     ]
 
 
-@app.get("/sentinel/reports")
-def sentinel_reports():
+@app.get("/fraudshield/reports")
+def fraudshield_reports():
     return [
         {
             "id": item.id,
@@ -343,7 +346,7 @@ def sentinel_reports():
     ]
 
 
-@app.post("/sentinel/reports")
+@app.post("/fraudshield/reports")
 def create_security_report(report: dict):
     try:
         record = analyze_security_report(
@@ -370,7 +373,7 @@ def create_security_report(report: dict):
 MAX_FIELD = {"subject": 500, "sender": 320, "reply_to": 320, "body": 100_000, "raw_headers": 50_000}
 
 
-@app.post("/sentinel/investigations/stream")
+@app.post("/fraudshield/investigations/stream")
 def stream_security_investigation(report: dict):
     """Run the investigation and send each step to the browser as it happens (Server-Sent Events).
 
@@ -380,7 +383,7 @@ def stream_security_investigation(report: dict):
     """
     import json
 
-    from app.services.sentinel_agents import stream_investigation
+    from app.services.fraudshield_agents import stream_investigation
 
     state = {key: str(report.get(key, ""))[:limit] for key, limit in MAX_FIELD.items()}
     state.update(
@@ -407,8 +410,8 @@ def stream_security_investigation(report: dict):
     )
 
 
-@app.get("/sentinel/campaigns")
-def sentinel_campaigns():
+@app.get("/fraudshield/campaigns")
+def fraudshield_campaigns():
     return [
         {
             "id": item.id,
@@ -422,8 +425,8 @@ def sentinel_campaigns():
     ]
 
 
-@app.get("/sentinel/suppliers")
-def sentinel_suppliers():
+@app.get("/fraudshield/suppliers")
+def fraudshield_suppliers():
     return [
         {
             "id": item.id,
@@ -436,8 +439,8 @@ def sentinel_suppliers():
     ]
 
 
-@app.get("/sentinel/threats")
-def sentinel_threats():
+@app.get("/fraudshield/threats")
+def fraudshield_threats():
     return [
         {
             "id": item.id,
@@ -451,8 +454,8 @@ def sentinel_threats():
     ]
 
 
-@app.get("/sentinel/incidents")
-def sentinel_incidents():
+@app.get("/fraudshield/incidents")
+def fraudshield_incidents():
     return [
         {
             "id": item.id,
@@ -465,8 +468,8 @@ def sentinel_incidents():
     ]
 
 
-@app.post("/sentinel/incidents")
-def add_sentinel_incident(incident: dict):
+@app.post("/fraudshield/incidents")
+def add_fraudshield_incident(incident: dict):
     try:
         record = create_incident(
             str(incident.get("title", "")),
@@ -479,33 +482,33 @@ def add_sentinel_incident(incident: dict):
     return {"id": record.id, "status": record.status}
 
 
-@app.post("/sentinel/demo")
-def sentinel_demo():
-    return seed_sentinel_demo()
+@app.post("/fraudshield/demo")
+def fraudshield_demo():
+    return seed_fraudshield_demo()
 
 
-@app.get("/sentinel/management-report")
-def sentinel_management_report():
-    return build_sentinel_json_report().decode("utf-8")
+@app.get("/fraudshield/management-report")
+def fraudshield_management_report():
+    return build_fraudshield_json_report().decode("utf-8")
 
 
-@app.get("/sentinel/evaluation")
-def sentinel_evaluation():
+@app.get("/fraudshield/evaluation")
+def fraudshield_evaluation():
     return get_security_evaluation()
 
 
-@app.get("/sentinel/observability")
-def sentinel_observability():
+@app.get("/fraudshield/observability")
+def fraudshield_observability():
     return get_observability_summary()
 
 
-@app.get("/sentinel/siem")
-def sentinel_siem():
+@app.get("/fraudshield/siem")
+def fraudshield_siem():
     return build_siem_events()
 
 
-@app.get("/sentinel/adapters")
-def sentinel_adapters():
+@app.get("/fraudshield/adapters")
+def fraudshield_adapters():
     return [
         {
             "name": item.name,
@@ -517,36 +520,36 @@ def sentinel_adapters():
     ]
 
 
-@app.post("/sentinel/siem/test")
-def sentinel_siem_test(event: dict):
+@app.post("/fraudshield/siem/test")
+def fraudshield_siem_test(event: dict):
     return post_siem_event(event)
 
 
-@app.post("/sentinel/adapters/mailbox")
-def sentinel_mailbox_adapter(request: dict):
+@app.post("/fraudshield/adapters/mailbox")
+def fraudshield_mailbox_adapter(request: dict):
     return submit_mailbox_report(str(request.get("source", "")))
 
 
-@app.post("/sentinel/adapters/sandbox")
-def sentinel_sandbox_adapter(request: dict):
+@app.post("/fraudshield/adapters/sandbox")
+def fraudshield_sandbox_adapter(request: dict):
     return submit_sandbox_attachment(
         str(request.get("filename", "")),
         str(request.get("sha256", "")),
     )
 
 
-@app.post("/sentinel/adapters/virustotal")
-def sentinel_virustotal_adapter(request: dict):
+@app.post("/fraudshield/adapters/virustotal")
+def fraudshield_virustotal_adapter(request: dict):
     return lookup_virustotal_hash(str(request.get("sha256", "")))
 
 
-@app.post("/sentinel/adapters/abuseipdb")
-def sentinel_abuseipdb_adapter(request: dict):
+@app.post("/fraudshield/adapters/abuseipdb")
+def fraudshield_abuseipdb_adapter(request: dict):
     return lookup_abuseipdb_ip(str(request.get("ip", "")))
 
 
-@app.post("/sentinel/adapters/push")
-def sentinel_push_adapter(request: dict):
+@app.post("/fraudshield/adapters/push")
+def fraudshield_push_adapter(request: dict):
     subscription = request.get("subscription")
     if not isinstance(subscription, dict):
         return {"sent": False, "reason": "subscription is required"}
@@ -557,7 +560,7 @@ def sentinel_push_adapter(request: dict):
     )
 
 
-@app.get("/sentinel/evaluation/labelled")
-def sentinel_labelled_evaluation(threshold: int = 30):
+@app.get("/fraudshield/evaluation/labelled")
+def fraudshield_labelled_evaluation(threshold: int = 30):
     threshold = max(0, min(100, threshold))
-    return run_sentinel_evaluation(threshold)
+    return run_fraudshield_evaluation(threshold)

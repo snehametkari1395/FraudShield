@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
-from app.config import SENTINEL_PUBLIC_URL
+from app.config import FRAUDSHIELD_PUBLIC_URL
 from app.db import SessionLocal
 from app.models import PhishingSimulationRecord, SimulationTargetRecord
 from app.services.documents import add_audit_entry
@@ -101,7 +101,7 @@ def _now() -> datetime:
 
 
 def training_link(token: str) -> str:
-    return f"{SENTINEL_PUBLIC_URL}/simulation/{token}"
+    return f"{FRAUDSHIELD_PUBLIC_URL}/simulation/{token}"
 
 
 def _clean_targets(targets: list[dict]) -> list[dict[str, str]]:

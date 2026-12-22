@@ -8,7 +8,7 @@ import streamlit as st
 from app.services.detection_test import list_detection_runs, run_detection_test
 from app.services.documents import list_chat_feedback, list_model_usage
 from app.services.eval_dataset import DATASET_VERSION, PRACTICE_SET, PRACTICE_VERSION, TEST_SET
-from app.services.sentinel import list_analyst_feedback, list_security_reports
+from app.services.fraudshield import list_analyst_feedback, list_security_reports
 from app.ui.style import page_header, palette
 
 HEX = palette()

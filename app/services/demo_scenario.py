@@ -8,8 +8,8 @@ more than one day.
 
 from datetime import datetime, timedelta, timezone
 
-from app.services import sentinel
-from app.services.sentinel_workflows import check_and_record_payment, create_incident_from_campaign
+from app.services import fraudshield
+from app.services.fraudshield_workflows import check_and_record_payment, create_incident_from_campaign
 
 DEMO_REPORTER_PREFIX = "Demo · "
 ORG_DOMAIN = "st-marien-klinik.example"
@@ -64,7 +64,7 @@ REPORTS = [
 
 
 def demo_loaded() -> bool:
-    return any(report.reporter_name.startswith(DEMO_REPORTER_PREFIX) for report in sentinel.list_security_reports())
+    return any(report.reporter_name.startswith(DEMO_REPORTER_PREFIX) for report in fraudshield.list_security_reports())
 
 
 def seed_hospital_demo() -> dict[str, int]:
@@ -72,22 +72,22 @@ def seed_hospital_demo() -> dict[str, int]:
 
     save_target(ORG_DOMAIN, ["Citrix NetScaler", "Microsoft Exchange"])
     for name, domains, ibans, contacts, amounts in SUPPLIERS:
-        sentinel.save_supplier(name, domains, ibans, contacts)
-        with sentinel.SessionLocal() as session:
+        fraudshield.save_supplier(name, domains, ibans, contacts)
+        with fraudshield.SessionLocal() as session:
             supplier = session.scalar(
-                sentinel.select(sentinel.SupplierRecord).where(sentinel.SupplierRecord.name == name)
+                fraudshield.select(fraudshield.SupplierRecord).where(fraudshield.SupplierRecord.name == name)
             )
             supplier.amount_history = [
                 {"amount": amount, "date": (datetime.now(timezone.utc) - timedelta(days=30 * (i + 1))).date().isoformat()}
                 for i, amount in enumerate(amounts)
             ]
             session.commit()
-    sentinel.add_threat_indicator("domain", "st-rnarien-klinik.example", "Demo threat feed", 95)
-    sentinel.seed_playbooks()
+    fraudshield.add_threat_indicator("domain", "st-rnarien-klinik.example", "Demo threat feed", 95)
+    fraudshield.seed_playbooks()
 
     created = []
     for days, department, kind, subject, sender, body, headers in REPORTS:
-        record = sentinel.analyze_security_report(
+        record = fraudshield.analyze_security_report(
             reporter_name=f"{DEMO_REPORTER_PREFIX}{department} staff",
             department=department,
             report_type=kind,
@@ -99,9 +99,9 @@ def seed_hospital_demo() -> dict[str, int]:
         )
         created.append((record.id, days))
     now = datetime.now(timezone.utc)
-    with sentinel.SessionLocal() as session:
+    with fraudshield.SessionLocal() as session:
         for offset, (report_id, days) in enumerate(created):
-            report = session.get(sentinel.SecurityReportRecord, report_id)
+            report = session.get(fraudshield.SecurityReportRecord, report_id)
             report.created_at = now - timedelta(days=days, minutes=7 * offset)
         session.commit()
 
@@ -113,11 +113,11 @@ def seed_hospital_demo() -> dict[str, int]:
         "CleanCare Services", iban="DE02120300000000202051", sender="billing@cleancare.example",
         amount=3950.0, invoice_ref="CC-1187", checked_by="Demo · Finance",
     )
-    campaigns = [c for c in sentinel.list_security_campaigns() if c.report_count >= 3]
+    campaigns = [c for c in fraudshield.list_security_campaigns() if c.report_count >= 3]
     if campaigns:
         create_incident_from_campaign(campaigns[0].id, "Demo · Security analyst")
     return {
         "reports": len(created),
-        "campaigns": len(sentinel.list_security_campaigns()),
-        "suppliers": len(sentinel.list_suppliers()),
+        "campaigns": len(fraudshield.list_security_campaigns()),
+        "suppliers": len(fraudshield.list_suppliers()),
     }

@@ -1,44 +1,72 @@
-services:
-  api:
-    build: .
-    env_file:
-      - .env
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./paperpilot.db:/app/paperpilot.db
-    depends_on:
-      - redis
+# FraudShield: web app, API, background workers, PostgreSQL and Redis.
+#   docker compose up --build        then open http://localhost:8501
+# "2.4" works with both the current `docker compose` and the older
+# `docker-compose` 1.x, and lets services wait until PostgreSQL is healthy.
+version: "2.4"
 
-  ui:
-    build: .
-    env_file:
-      - .env
+x-app: &app
+  build: .
+  image: fraudshield:latest
+  env_file:
+    - .env
+  environment:
+    POSTGRES_URL: postgresql+psycopg://fraudshield:${POSTGRES_PASSWORD:-fraudshield}@db:5432/fraudshield
+    REDIS_URL: redis://redis:6379/0
+    FRAUDSHIELD_PUBLIC_URL: ${FRAUDSHIELD_PUBLIC_URL:-http://localhost:8000}
+  volumes:
+    - search-index:/app/fraudshield-chroma
+    - cache:/app/fraudshield-cache
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: fraudshield
+      POSTGRES_USER: fraudshield
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraudshield}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     ports:
-      - "8501:8501"
-    depends_on:
-      - api
-    command: ["python", "-m", "streamlit", "run", "app/ui/streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fraudshield -d fraudshield"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
+
+  api:
+    <<: *app
     ports:
-      - "6379:6379"
+      - "8000:8000"
+
+  ui:
+    <<: *app
+    ports:
+      - "8501:8501"
+    command: ["python", "-m", "streamlit", "run", "app/ui/streamlit_app.py",
+              "--server.address=0.0.0.0", "--server.port=8501"]
 
   worker:
-    build: .
-    env_file:
-      - .env
-    volumes:
-      - ./paperpilot.db:/app/paperpilot.db
-    depends_on:
-      - redis
+    <<: *app
     command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=info"]
 
   scheduler:
-    build: .
-    env_file:
-      - .env
-    depends_on:
-      - redis
-    command: ["celery", "-A", "app.workers.celery_app", "beat", "--loglevel=info"]
+    <<: *app
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "--loglevel=info",
+              "--schedule=/app/fraudshield-cache/celerybeat-schedule"]
+
+volumes:
+  pgdata:
+  search-index:
+  cache:

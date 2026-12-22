@@ -7,10 +7,10 @@ no jargon.
 import streamlit as st
 
 from app.services.family_guardian import PERSONAL_DEPARTMENT, RISKY, get_guardian, record_guardian_alert
-from app.services.sentinel import parse_pasted_message
-from app.services.sentinel_agents import stream_investigation
+from app.services.fraudshield import parse_pasted_message
+from app.services.fraudshield_agents import stream_investigation
 from app.ui.investigation_stepper import LiveStepper, steps_by_agent, why_link
-from app.services.sentinel_workflows import CLICK_ACTIONS, get_security_report, report_click
+from app.services.fraudshield_workflows import CLICK_ACTIONS, get_security_report, report_click
 from app.services.threat_classifier import THREAT_TYPES, UNCLASSIFIED
 
 user = st.session_state.authenticated_user

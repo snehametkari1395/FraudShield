@@ -2,7 +2,7 @@ import streamlit as st
 
 from app.ui.style import page_header
 from app.services.documents import prepare_document
-from app.services.sentinel import (
+from app.services.fraudshield import (
     defang_url,
     dispute_verdict,
     list_security_reports,
@@ -11,10 +11,10 @@ from app.services.sentinel import (
     record_analyst_feedback,
     update_report_verdict,
 )
-from app.services.sentinel_agents import stream_investigation
+from app.services.fraudshield_agents import stream_investigation
 from app.ui.investigation_stepper import LiveStepper, steps_by_agent, why_link
 from app.services.threat_classifier import THREAT_TYPES, UNCLASSIFIED, label_for
-from app.services.sentinel_workflows import (
+from app.services.fraudshield_workflows import (
     REPORT_STATUSES,
     create_incident_from_report,
     filter_security_reports,

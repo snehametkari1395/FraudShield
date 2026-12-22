@@ -11,9 +11,9 @@ from app.db import Base
 from tests.memory_db import use_memory_database
 from app.services import (
     documents,
-    sentinel,
-    sentinel_simulations as simulations,
-    sentinel_workflows as workflows,
+    fraudshield,
+    fraudshield_simulations as simulations,
+    fraudshield_workflows as workflows,
 )
 
 
@@ -25,15 +25,15 @@ class IncidentAndSimulationTests(unittest.TestCase):
 
     def test_new_incident_gets_deadline_and_default_checklist(self):
         before = datetime.now(timezone.utc)
-        incident = sentinel.create_incident("Phish wave", "", "high", [])
+        incident = fraudshield.create_incident("Phish wave", "", "high", [])
         due = incident.due_at.replace(tzinfo=incident.due_at.tzinfo or timezone.utc)
         self.assertAlmostEqual((due - before).total_seconds(), 24 * 3600, delta=60)
-        self.assertEqual(len(incident.tasks), len(sentinel.DEFAULT_INCIDENT_TASKS))
+        self.assertEqual(len(incident.tasks), len(fraudshield.DEFAULT_INCIDENT_TASKS))
         self.assertEqual(workflows.task_progress(incident), (0, 5))
         self.assertEqual(workflows.incident_deadline_status(incident)["state"], "on_track")
 
     def test_assign_and_deadline_states(self):
-        incident = sentinel.create_incident("Invoice fraud", "", "medium", [])
+        incident = fraudshield.create_incident("Invoice fraud", "", "medium", [])
         due = datetime.now(timezone.utc) + timedelta(hours=2)
         self.assertTrue(workflows.assign_incident(incident.id, "ana", due, "Admin"))
         updated = workflows.get_incident(incident.id)
@@ -53,7 +53,7 @@ class IncidentAndSimulationTests(unittest.TestCase):
         self.assertEqual(len(workflows.get_incident(incident.id).timeline), count)
 
     def test_checklist_add_complete_reopen_remove(self):
-        incident = sentinel.create_incident("Credential theft", "", "low", [])
+        incident = fraudshield.create_incident("Credential theft", "", "low", [])
         workflows.add_incident_task(incident.id, "Reset password for J. Doe", "Ana")
         tasks = workflows.get_incident(incident.id).tasks
         self.assertEqual(tasks[-1], {"text": "Reset password for J. Doe", "done": False})
@@ -72,9 +72,9 @@ class IncidentAndSimulationTests(unittest.TestCase):
             workflows.set_incident_task_done(incident.id, 99, True)
 
     def test_old_incident_without_tasks_still_works(self):
-        incident = sentinel.create_incident("Legacy", "", "low", [])
-        with sentinel.SessionLocal() as session:
-            record = session.get(sentinel.IncidentRecord, incident.id)
+        incident = fraudshield.create_incident("Legacy", "", "low", [])
+        with fraudshield.SessionLocal() as session:
+            record = session.get(fraudshield.IncidentRecord, incident.id)
             record.tasks = None
             record.due_at = None
             session.commit()
@@ -131,7 +131,7 @@ class IncidentAndSimulationTests(unittest.TestCase):
         cy = next(t for t in simulations.list_simulation_targets(simulation.id) if t.name == "Cy Lee")
         message = simulations.render_simulation_email("password_expiry", cy)
         self.assertIn(cy.token, message["body"])
-        report = sentinel.analyze_security_report(
+        report = fraudshield.analyze_security_report(
             reporter_name="Cy Lee",
             department="Finance",
             report_type="Email",

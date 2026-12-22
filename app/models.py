@@ -255,6 +255,8 @@ class ModelUsageRecord(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     model: Mapped[str] = mapped_column(String(100))
     operation: Mapped[str] = mapped_column(String(40))
+    provider: Mapped[str] = mapped_column(String(40), default="")
+    username: Mapped[str] = mapped_column(String(100), default="", index=True)
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)

@@ -2,15 +2,15 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from app.services import awareness, exposure_monitor as em, sentinel
+from app.services import awareness, exposure_monitor as em, fraudshield
 from app.services.security_score import compute_security_score
-from app.services.sentinel import find_lookalike_domains
+from app.services.fraudshield import find_lookalike_domains
 from app.services.threat_classifier import WELL_KNOWN_DOMAINS, classify_threat
 from tests.memory_db import use_memory_database
 
 
 def report(subject, body, sender="x@unknown-sender.example", department="Nursing"):
-    return sentinel.analyze_security_report(
+    return fraudshield.analyze_security_report(
         reporter_name="Tester", department=department, report_type="Email",
         subject=subject, sender=sender, reply_to="", body=body,
     )

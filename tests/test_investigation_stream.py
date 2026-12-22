@@ -4,8 +4,8 @@ import json
 import unittest
 from unittest.mock import patch
 
-from app.services import sentinel_agents
-from app.services.sentinel_agents import STEP_ORDER, stream_investigation
+from app.services import fraudshield_agents
+from app.services.fraudshield_agents import STEP_ORDER, stream_investigation
 from tests.memory_db import use_memory_database
 
 PHISH = {
@@ -55,7 +55,7 @@ class StreamEventTests(unittest.TestCase):
         def broken(state):
             raise OSError("disk")
 
-        with patch.dict(sentinel_agents.SPECIALISTS, {"links": broken}):
+        with patch.dict(fraudshield_agents.SPECIALISTS, {"links": broken}):
             done = list(stream_investigation(PHISH))[-1]
         links = next(s for s in done["steps"] if s["agent"] == "links")
         self.assertEqual(links["status"], "problem")
@@ -73,8 +73,8 @@ class StreamEndpointTests(unittest.TestCase):
         from app.api.main import app
 
         with TestClient(app) as client:
-            response = client.post("/sentinel/investigations/stream", json=PHISH)
-            empty = client.post("/sentinel/investigations/stream", json={"body": " "})
+            response = client.post("/fraudshield/investigations/stream", json=PHISH)
+            empty = client.post("/fraudshield/investigations/stream", json={"body": " "})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.headers["content-type"].startswith("text/event-stream"))
         blocks = [b for b in response.text.split("\n\n") if b.strip()]

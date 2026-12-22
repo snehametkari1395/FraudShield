@@ -24,7 +24,7 @@ provider is used only after explicit consent.
   FraudShield counts as a success and does not create a real campaign.
   Results are shown per department; names are visible to analysts only.
   FraudShield shows the messages but does not send email itself. Set
-  `SENTINEL_PUBLIC_URL` to an address staff can reach.
+  `FRAUDSHIELD_PUBLIC_URL` to an address staff can reach.
 - **Finance** checks a payment request (supplier, IBAN, sender, amount) against
   supplier records and saved supplier documents before paying.
 - **The security copilot** can summarise the workspace, list and explain
@@ -51,7 +51,7 @@ provider is used only after explicit consent.
   The verdict's "Why?" link jumps to the step that mattered most. A check
   that crashes shows as a problem and the others still finish.
   MITRE ATT&CK mapping
-- `POST /sentinel/investigations/stream` sends the same live events to any
+- `POST /fraudshield/investigations/stream` sends the same live events to any
   browser as Server-Sent Events (start, step, done), for a future web front end
 - Threat log: every checked message in one table, filtered by verdict, scam
   type, department, date and campaign; keyword search over sender, domain,
@@ -124,7 +124,8 @@ provider is used only after explicit consent.
 - LangGraph agent (OpenAI or Anthropic) with 15 tools over reports,
   incidents, campaigns, playbooks, supplier checks, the security score and
   exposure findings ("what should we fix first?"), and documents
-- Human approval before any proposed action; conversation memory in SQLite
+- Human approval before any proposed action; conversation memory in
+  PostgreSQL (or a local SQLite file when PostgreSQL is not configured)
 - Reported email text is passed as untrusted data, never as instructions
 - Local mode without an API key: document search only
 
@@ -175,7 +176,9 @@ provider is used only after explicit consent.
   staff disagreements, copilot calls and ratings
 - Retrieval evaluation (hit rate, MRR, Ragas metrics)
 - FastAPI API, encrypted backup and restore, data retention setting,
-  Docker Compose with Redis and a Celery worker
+  Docker Compose with PostgreSQL, Redis and Celery workers
+- AI usage page (Admin): models in use, tokens and cost per day, per model,
+  per person and per feature, against the daily and monthly limits
 
 ## Similar tools and how FraudShield differs
 
@@ -204,8 +207,7 @@ of a fact. Every response action needs analyst approval.
 
 - **The AI copilot has not been tested against a live API key yet.** Without a
   key it runs in local mode (document search only).
-- **Storage is SQLite.** PostgreSQL with pgvector is the planned upgrade.
-  Document search combines keyword (BM25-style) ranking with simple local
+- **Document search** combines keyword (BM25-style) ranking with simple local
   vectors, not model embeddings.
 - **No live mailbox connection.** Staff paste or upload emails; the Gmail and
   Microsoft 365 connectors are configuration placeholders.
@@ -254,18 +256,33 @@ Optionally start the API in a second terminal:
 py -m uvicorn app.api.main:app --reload --port 8000
 ```
 
-Or use Docker Compose:
+Without `POSTGRES_URL`, data is stored in a local SQLite file,
+`fraudshield.db`. It is ignored by Git because it can contain personal data.
+
+### With Docker and PostgreSQL
+
+Docker Compose runs the full stack: the web app, the API, PostgreSQL 17,
+Redis and the Celery worker and scheduler. It needs Docker Desktop.
 
 ```powershell
+Copy-Item .env.example .env      # set POSTGRES_PASSWORD; add API keys if you have them
 docker compose up --build
 ```
 
 - Streamlit: http://localhost:8501
 - API docs: http://localhost:8000/docs
 
-The SQLite database is created as `paperpilot.db` in the working directory
-(the project's earlier name, kept so existing data keeps working). It is
-ignored by Git because it can contain personal data.
+All services use PostgreSQL. Its data, the search index and caches live in
+Docker volumes, so they survive restarts. `docker compose down` keeps them;
+`docker compose down -v` deletes them.
+
+To use your own PostgreSQL server without Docker, set `POSTGRES_URL` in `.env`,
+for example `postgresql+psycopg://fraudshield:password@localhost:5432/fraudshield`.
+Tables are created on first start.
+
+Older setups keep working: settings and data files that used the project's
+earlier names (`SENTINELDESK_*`, `SENTINEL_*`, `PAPERPILOT_DB_URL`,
+`paperpilot.db`) are still read, and the files are renamed on first start.
 
 The first account you create becomes Admin; later sign-ups start as Staff.
 To try everything quickly, open the Security dashboard as Admin and click
@@ -275,12 +292,13 @@ To try everything quickly, open the Security dashboard as Admin and click
 
 Model IDs are configurable in `.env`:
 
-- `OPENAI_CHAT_MODEL=gpt-6.2-sol`
+- `OPENAI_CHAT_MODEL=gpt-6.3-astra` (the picker also offers `gpt-6.2-sol`,
+  `gpt-6.1-terra` and `gpt-6-luna`)
 - `ANTHROPIC_CHAT_MODEL=claude-opus-5-5` (the picker also offers
   `claude-sonnet-5-5`, `claude-haiku-5-5` and `claude-fable-5-2`)
 - `OPENAI_CHAT_MODEL_OPTIONS` / `ANTHROPIC_CHAT_MODEL_OPTIONS`: optional
   comma-separated extra choices for the model picker
-- `OPENAI_VISION_MODEL=gpt-6.3-astra`, `OPENAI_VOICE_MODEL=gpt-live-1.1`,
+- `OPENAI_VISION_MODEL=gpt-6.3-astra`, `OPENAI_VOICE_MODEL=gpt-live-1.2`,
   `OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst`
 
 - `LOCAL_LLM_BASE_URL` (for example `http://localhost:11434/v1` for Ollama)
@@ -302,8 +320,8 @@ account.
 | Easy | Choose from a list of LLMs | Copilot → Chat preferences → AI model; System settings → Models |
 | Easy | Model settings (temperature, max tokens) | System settings → Models |
 | Easy | Interactive help | Copilot → Help guide (offline topic matcher, `app/services/help_guide.py`) |
-| Medium | Token usage and cost | System settings → Usage (recorded on every chat call) |
-| Medium | Short/long-term memory | LangGraph SQLite checkpointer per thread; provider history and feedback lessons persist |
+| Medium | Token usage and cost | Admin → AI usage: per day, model, person and feature, with limits (recorded on every chat call) |
+| Medium | Short/long-term memory | LangGraph checkpointer per thread (PostgreSQL, or SQLite locally); provider history and feedback lessons persist |
 | Medium | External-API tool | Google Safe Browsing URL reputation and RDAP domain-age tools |
 | Medium | Authentication and personalisation | Local accounts, roles, TOTP MFA, per-user feedback lessons, response style |
 | Medium | Response rating feedback loop | Helpful / Needs improvement (with comment) under each answer |
@@ -319,5 +337,13 @@ account.
 ## Tests
 
 ```powershell
+.venv\Scripts\python.exe -m pytest -q
+```
+
+The tests use an in-memory SQLite database. To run the same tests against
+PostgreSQL, point them at an empty test database:
+
+```powershell
+$env:FRAUDSHIELD_TEST_DATABASE_URL = "postgresql+psycopg://fraudshield:password@localhost:5432/fraudshield_test"
 .venv\Scripts\python.exe -m pytest -q
 ```

@@ -11,8 +11,8 @@ from app.services.awareness import (
     record_quiz_attempt,
     scam_of_the_week,
 )
-from app.services.sentinel import list_security_reports
-from app.services.sentinel_simulations import department_test_results
+from app.services.fraudshield import list_security_reports
+from app.services.fraudshield_simulations import department_test_results
 
 DEPARTMENTS = ["Administration", "Radiology", "Nursing", "Finance", "IT", "General"]
 user = st.session_state.authenticated_user

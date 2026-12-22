@@ -5,14 +5,14 @@ from datetime import date, datetime, timedelta, timezone
 
 from app.db import SessionLocal  # noqa: F401  (patched by use_memory_database)
 from app.models import ObligationRecord
-from app.services import sentinel
+from app.services import fraudshield
 from app.services.demo_scenario import seed_hospital_demo
 from app.services.detection_test import list_detection_runs  # noqa: F401
 from tests.memory_db import use_memory_database
 
 
 def scam(department="Nursing", body=None, sender="it-support@helpdesk-reset.example"):
-    return sentinel.analyze_security_report(
+    return fraudshield.analyze_security_report(
         reporter_name="Test", department=department, report_type="Email",
         subject="Password expires today", sender=sender, reply_to="",
         body=body or "URGENT: your password expires today. Log in at https://helpdesk-reset.example/login now.",
@@ -28,7 +28,7 @@ class Nis2DraftTests(unittest.TestCase):
         from app.services.nis2 import nis2_deadlines
 
         report = scam()
-        incident = sentinel.create_incident("Phishing", "Staff got a fake login page.", "high", [report.id])
+        incident = fraudshield.create_incident("Phishing", "Staff got a fake login page.", "high", [report.id])
         stages = nis2_deadlines(incident)
         created = stages[0]["due"] - timedelta(hours=24)
         self.assertEqual([s["stage"] for s in stages], ["Early warning", "Incident notification", "Final report"])
@@ -39,7 +39,7 @@ class Nis2DraftTests(unittest.TestCase):
         from app.services.nis2 import draft_nis2_report
 
         report = scam(body="URGENT: pay to IBAN LT121000011101001000 today via https://helpdesk-reset.example/pay")
-        incident = sentinel.create_incident("Payment fraud", "Changed bank details LT121000011101001000.", "high", [report.id])
+        incident = fraudshield.create_incident("Payment fraud", "Changed bank details LT121000011101001000.", "high", [report.id])
         text = draft_nis2_report(incident)
         self.assertIn("DRAFT", text)
         self.assertIn("helpdesk-reset[.]example", text)
@@ -60,7 +60,7 @@ class NotificationTests(unittest.TestCase):
         scam(department="Radiology")
         kinds = {item["kind"] for item in notifications_for("ana", "Staff")}
         self.assertEqual(kinds, {"campaign"})
-        sentinel.create_incident("Phishing", "Fake login page.", "high", [first.id])
+        fraudshield.create_incident("Phishing", "Fake login page.", "high", [first.id])
         kinds = {item["kind"] for item in notifications_for("ana", "Security analyst")}
         self.assertIn("approval", kinds)
         self.assertNotIn("approval", {item["kind"] for item in notifications_for("ana", "Staff")})
@@ -121,7 +121,7 @@ class ReportClickTests(unittest.TestCase):
         use_memory_database(self)
 
     def test_typing_a_password_opens_an_incident_but_a_plain_click_does_not(self):
-        from app.services.sentinel_workflows import report_click
+        from app.services.fraudshield_workflows import report_click
 
         report = scam()
         self.assertIsNone(report_click(report.id, []))

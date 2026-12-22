@@ -2,7 +2,12 @@
 __pycache__/
 .env
 *.pyc
+fraudshield.db
+fraudshield-checkpoints.sqlite
+fraudshield-cache/
+fraudshield-chroma/
+# Data files from before the FraudShield rename (moved on first start)
 paperpilot.db
 paperpilot-checkpoints.sqlite
-sentinel-cache/
 paperpilot-chroma/
+sentinel-cache/

@@ -8,8 +8,8 @@ MIN_GROUP are hidden, so nobody can be singled out.
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-from app.services.sentinel import list_security_reports
-from app.services.sentinel_simulations import department_test_results
+from app.services.fraudshield import list_security_reports
+from app.services.fraudshield_simulations import department_test_results
 
 MIN_GROUP = 3
 THREATS = {"Malicious", "Suspicious"}

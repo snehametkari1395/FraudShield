@@ -474,7 +474,7 @@ def analyze_security_report(
         session.add(record)
         session.commit()
         session.refresh(record)
-        from app.services.sentinel_simulations import match_simulation_report
+        from app.services.fraudshield_simulations import match_simulation_report
 
         if match_simulation_report(f"{subject}\n{body}"):
             # A staff member reported our own phishing test: a success, not a threat.
@@ -923,7 +923,7 @@ def update_incident_action(
     return True
 
 
-def seed_sentinel_demo() -> dict[str, int]:
+def seed_fraudshield_demo() -> dict[str, int]:
     save_supplier(
         "Northstar Medical Supply",
         ["northstar-medical.example", "northstar.example"],

@@ -7,7 +7,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import Base
 from tests.memory_db import use_memory_database
-from app.services import documents, sentinel
+from app.services import documents, fraudshield
 
 
 class FraudShieldTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class FraudShieldTests(unittest.TestCase):
         self.session_factory = use_memory_database(self)
 
     def test_deterministic_report_analysis_and_campaign_correlation(self):
-        first = sentinel.analyze_security_report(
+        first = fraudshield.analyze_security_report(
             reporter_name="Nurse",
             department="Nursing",
             report_type="Email",
@@ -25,7 +25,7 @@ class FraudShieldTests(unittest.TestCase):
             body="URGENT: verify your OTP and wire transfer immediately.",
             raw_headers="spf=fail dkim=fail dmarc=fail",
         )
-        second = sentinel.analyze_security_report(
+        second = fraudshield.analyze_security_report(
             reporter_name="Admin",
             department="Administration",
             report_type="Email",
@@ -43,7 +43,7 @@ class FraudShieldTests(unittest.TestCase):
         self.assertIn("reply_to_mismatch", codes)
         self.assertIn("urgency", codes)
         self.assertEqual(first.campaign_id, second.campaign_id)
-        campaigns = sentinel.list_security_campaigns()
+        campaigns = fraudshield.list_security_campaigns()
         self.assertEqual(len(campaigns), 1)
         self.assertEqual(campaigns[0].report_count, 2)
         self.assertEqual(campaigns[0].department_count, 2)
@@ -57,29 +57,29 @@ class FraudShieldTests(unittest.TestCase):
             b"\r\n"
             b"URGENT: verify your account immediately."
         )
-        parsed = sentinel.parse_eml(eml)
+        parsed = fraudshield.parse_eml(eml)
         self.assertEqual(parsed["subject"], "Verify account")
         self.assertIn("spf=pass", parsed["authentication_results"])
         self.assertIn("URGENT", parsed["body"])
 
     def test_supplier_threat_playbook_and_incident_workflow(self):
-        supplier = sentinel.save_supplier(
+        supplier = fraudshield.save_supplier(
             "Northstar Medical",
             ["northstar.example"],
             ["DE89370400440532013000"],
             ["finance@northstar.example"],
         )
         self.assertEqual(supplier.document_count, 0)
-        threat = sentinel.add_threat_indicator(
+        threat = fraudshield.add_threat_indicator(
             "domain",
             "evil.example",
             "URLhaus",
             95,
         )
         self.assertEqual(threat.status, "Active")
-        created = sentinel.seed_playbooks()
+        created = fraudshield.seed_playbooks()
         self.assertGreaterEqual(created, 0)
-        incident = sentinel.create_incident(
+        incident = fraudshield.create_incident(
             "Phishing campaign",
             "Multiple staff received urgent messages.",
             "high",
@@ -88,16 +88,16 @@ class FraudShieldTests(unittest.TestCase):
         self.assertEqual(incident.status, "Open")
         self.assertTrue(incident.proposed_actions)
 
-    def test_demo_seed_populates_sentinel_views(self):
-        result = sentinel.seed_sentinel_demo()
+    def test_demo_seed_populates_fraudshield_views(self):
+        result = fraudshield.seed_fraudshield_demo()
         self.assertEqual(result["reports"], 3)
         self.assertGreaterEqual(result["campaigns"], 1)
-        self.assertGreaterEqual(len(sentinel.list_suppliers()), 1)
-        self.assertGreaterEqual(len(sentinel.list_threat_indicators()), 1)
-        self.assertGreaterEqual(len(sentinel.list_incidents()), 1)
+        self.assertGreaterEqual(len(fraudshield.list_suppliers()), 1)
+        self.assertGreaterEqual(len(fraudshield.list_threat_indicators()), 1)
+        self.assertGreaterEqual(len(fraudshield.list_incidents()), 1)
 
     def test_analyst_feedback_action_approval_and_pdf_report(self):
-        report = sentinel.analyze_security_report(
+        report = fraudshield.analyze_security_report(
             reporter_name="Analyst",
             department="IT",
             report_type="Email",
@@ -107,39 +107,39 @@ class FraudShieldTests(unittest.TestCase):
             body="Send a wire transfer immediately.",
             raw_headers="spf=pass dkim=pass dmarc=pass",
         )
-        feedback = sentinel.record_analyst_feedback(
+        feedback = fraudshield.record_analyst_feedback(
             report.id,
             "Suspicious",
             "Requires independent verification.",
         )
         self.assertEqual(feedback.analyst_verdict, "Suspicious")
 
-        incident = sentinel.create_incident(
+        incident = fraudshield.create_incident(
             "Payment investigation",
             "Potential financial theft report.",
             "high",
             [report.id],
         )
         self.assertTrue(
-            sentinel.update_incident_action(
+            fraudshield.update_incident_action(
                 incident.id,
                 0,
                 "Approved",
             )
         )
 
-        from app.services.sentinel_reporting import (
-            build_sentinel_json_report,
-            build_sentinel_pdf_report,
+        from app.services.fraudshield_reporting import (
+            build_fraudshield_json_report,
+            build_fraudshield_pdf_report,
         )
 
-        json_report = build_sentinel_json_report()
+        json_report = build_fraudshield_json_report()
         self.assertIn(b'"reports"', json_report)
-        pdf_report = build_sentinel_pdf_report()
+        pdf_report = build_fraudshield_pdf_report()
         self.assertTrue(pdf_report.startswith(b"%PDF"))
 
     def test_langgraph_supervisor_runs_specialist_pipeline(self):
-        from app.services.sentinel_agents import run_supervisor_investigation
+        from app.services.fraudshield_agents import run_supervisor_investigation
 
         result = run_supervisor_investigation({
             "reporter_name": "Nurse",
@@ -163,7 +163,7 @@ class FraudShieldTests(unittest.TestCase):
         self.assertEqual(result["verdict"]["threat_category"], "credential_phishing")
 
     def test_campaign_step_does_not_double_count(self):
-        from app.services.sentinel_agents import run_supervisor_investigation
+        from app.services.fraudshield_agents import run_supervisor_investigation
 
         message = {
             "department": "Nursing",
@@ -173,16 +173,16 @@ class FraudShieldTests(unittest.TestCase):
         }
         run_supervisor_investigation(dict(message))
         second = run_supervisor_investigation(dict(message))
-        campaign = next(c for c in sentinel.list_security_campaigns() if c.id == second["campaign_id"])
+        campaign = next(c for c in fraudshield.list_security_campaigns() if c.id == second["campaign_id"])
         self.assertEqual(campaign.report_count, 2)
         self.assertIn("2 similar reports", second["steps"][-1]["summary"])
 
     def test_playbook_search_evaluation_siem_and_observability(self):
-        sentinel.seed_playbooks()
+        fraudshield.seed_playbooks()
         self.assertTrue(
-            sentinel.search_playbooks("payment fraud")
+            fraudshield.search_playbooks("payment fraud")
         )
-        sentinel.analyze_security_report(
+        fraudshield.analyze_security_report(
             reporter_name="Analyst",
             department="Finance",
             report_type="Invoice",
@@ -192,11 +192,11 @@ class FraudShieldTests(unittest.TestCase):
             body="Wire transfer is required immediately.",
             raw_headers="spf=pass dkim=pass dmarc=pass",
         )
-        evaluation = sentinel.get_security_evaluation()
+        evaluation = fraudshield.get_security_evaluation()
         self.assertIn("precision", evaluation)
-        observability = sentinel.get_observability_summary()
+        observability = fraudshield.get_observability_summary()
         self.assertGreaterEqual(observability["reports"], 1)
-        siem = sentinel.build_siem_events()
+        siem = fraudshield.build_siem_events()
         self.assertTrue(siem)
 
 

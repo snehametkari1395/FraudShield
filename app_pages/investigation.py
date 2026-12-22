@@ -9,7 +9,7 @@ import streamlit as st
 from sqlalchemy import select
 
 from app.services import sender_signals
-from app.services.sentinel import (
+from app.services.fraudshield import (
     SecurityCampaignRecord,
     SecurityReportRecord,
     SessionLocal,
@@ -19,8 +19,8 @@ from app.services.sentinel import (
     list_security_reports,
     record_analyst_feedback,
 )
-from app.services.sentinel_agents import LANGUAGE_SIGNALS, STEP_LABELS
-from app.services.sentinel_workflows import create_incident_from_report, get_security_report
+from app.services.fraudshield_agents import LANGUAGE_SIGNALS, STEP_LABELS
+from app.services.fraudshield_workflows import create_incident_from_report, get_security_report
 from app.services.threat_classifier import THREAT_TYPES, classify_threat, label_for
 from app.ui.style import page_header, palette
 

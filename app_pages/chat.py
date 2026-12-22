@@ -125,7 +125,7 @@ with st.expander("Voice input", icon=":material/mic:", expanded=False):
         )
         recorded_audio = st.audio_input(
             "Record a question",
-            key="paperpilot_voice_input",
+            key="fraudshield_voice_input",
         )
         if recorded_audio and voice_consent:
             if st.button("Transcribe and ask", type="primary"):

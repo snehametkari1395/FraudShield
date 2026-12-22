@@ -13,7 +13,7 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.models import QuizAttemptRecord, SecurityReportRecord
 from app.services.documents import add_audit_entry
-from app.services.sentinel import URL_PATTERN, defang_url, list_security_reports
+from app.services.fraudshield import URL_PATTERN, defang_url, list_security_reports
 from app.services.threat_classifier import THREAT_TYPES
 
 SAFE_EXAMPLES = [

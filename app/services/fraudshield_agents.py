@@ -13,8 +13,8 @@ from typing import Annotated, Iterator, TypedDict
 from sqlalchemy import select
 
 from app.models import SupplierRecord
-from app.services import sentinel
-from app.services.sentinel import (
+from app.services import fraudshield
+from app.services.fraudshield import (
     IP_PATTERN,
     URL_PATTERN,
     analyze_security_report,
@@ -49,7 +49,7 @@ STEP_LABELS = {
 }
 
 
-class SentinelInvestigationState(TypedDict, total=False):
+class FraudShieldInvestigationState(TypedDict, total=False):
     reporter_name: str
     department: str
     report_type: str
@@ -104,7 +104,7 @@ def _step(agent: str, summary: str, flagged: bool, short: str = "", *, plain: st
 
 
 def _trusted_domains() -> list[str]:
-    with sentinel.SessionLocal() as session:
+    with fraudshield.SessionLocal() as session:
         supplier_domains = [
             domain
             for supplier in session.scalars(select(SupplierRecord))
@@ -115,7 +115,7 @@ def _trusted_domains() -> list[str]:
     return [*WELL_KNOWN_DOMAINS, *supplier_domains, *monitored_domains()]
 
 
-def _context(state: SentinelInvestigationState) -> dict[str, dict]:
+def _context(state: FraudShieldInvestigationState) -> dict[str, dict]:
     """The sender and link context checks the verdict uses, keyed by indicator code."""
     from app.services.exposure_monitor import monitored_domains
 
@@ -142,7 +142,7 @@ def _context(state: SentinelInvestigationState) -> dict[str, dict]:
     return {indicator["code"]: indicator for indicator, _ in found}
 
 
-def _sender_agent(state: SentinelInvestigationState) -> dict:
+def _sender_agent(state: FraudShieldInvestigationState) -> dict:
     raw = (state.get("raw_headers") or "").casefold()
     findings = []
     short = []
@@ -184,7 +184,7 @@ def _sender_agent(state: SentinelInvestigationState) -> dict:
                  plain="The sender looks genuine.", raw=details)
 
 
-def _links_agent(state: SentinelInvestigationState) -> dict:
+def _links_agent(state: FraudShieldInvestigationState) -> dict:
     body = state.get("body") or ""
     urls = list(dict.fromkeys(URL_PATTERN.findall(body)))
     ips = list(dict.fromkeys(IP_PATTERN.findall(body)))
@@ -222,7 +222,7 @@ def _links_agent(state: SentinelInvestigationState) -> dict:
                       "signals": [code for code in ("sms_link", "link_action") if code in context]})
 
 
-def _attachments_agent(state: SentinelInvestigationState) -> dict:
+def _attachments_agent(state: FraudShieldInvestigationState) -> dict:
     attachments = state.get("eml_attachment_data") or []
     if not attachments:
         return _step("attachments", "No attachments.", False, "No attachments", plain="There are no attachments.")
@@ -241,7 +241,7 @@ def _attachments_agent(state: SentinelInvestigationState) -> dict:
                  f"{len(attachments)} hashed", plain="The attachments look like ordinary files.", raw={"files": files})
 
 
-def _language_agent(state: SentinelInvestigationState) -> dict:
+def _language_agent(state: FraudShieldInvestigationState) -> dict:
     text = f"{state.get('subject') or ''} {state.get('body') or ''}".casefold()
     found = [name for name, phrases in LANGUAGE_SIGNALS.items() if any(p in text for p in phrases)]
     if found:
@@ -252,7 +252,7 @@ def _language_agent(state: SentinelInvestigationState) -> dict:
                  plain="The wording is calm and normal.")
 
 
-def _scam_type_agent(state: SentinelInvestigationState) -> dict:
+def _scam_type_agent(state: FraudShieldInvestigationState) -> dict:
     threat = classify_threat(state.get("subject") or "", state.get("body") or "", state.get("sender") or "")
     if threat["key"] == "unclassified":
         return _step("scam_type", "Doesn't match a known scam pattern.", False, "No known pattern",
@@ -268,7 +268,7 @@ def _scam_type_agent(state: SentinelInvestigationState) -> dict:
     )
 
 
-def _verdict_agent(state: SentinelInvestigationState) -> dict:
+def _verdict_agent(state: FraudShieldInvestigationState) -> dict:
     record = analyze_security_report(
         reporter_name=state.get("reporter_name", ""),
         department=state.get("department", "General"),
@@ -308,7 +308,7 @@ def _verdict_agent(state: SentinelInvestigationState) -> dict:
     }
 
 
-def _campaign_agent(state: SentinelInvestigationState) -> dict:
+def _campaign_agent(state: FraudShieldInvestigationState) -> dict:
     """Memory: has this sender been reported before, and is this part of a campaign?
 
     The analyser already linked the report to a campaign; correlating again
@@ -317,10 +317,10 @@ def _campaign_agent(state: SentinelInvestigationState) -> dict:
     sender_domain = extract_domain(extract_sender_address(state.get("sender") or ""))
     earlier = 0
     if sender_domain:
-        with sentinel.SessionLocal() as session:
+        with fraudshield.SessionLocal() as session:
             earlier = sum(
                 1
-                for report in session.scalars(select(sentinel.SecurityReportRecord))
+                for report in session.scalars(select(fraudshield.SecurityReportRecord))
                 if report.id != state.get("report_id")
                 and extract_domain(extract_sender_address(report.sender or "")) == sender_domain
             )
@@ -332,8 +332,8 @@ def _campaign_agent(state: SentinelInvestigationState) -> dict:
     campaign_id = state.get("campaign_id")
     campaign = None
     if campaign_id is not None:
-        with sentinel.SessionLocal() as session:
-            campaign = session.get(sentinel.SecurityCampaignRecord, campaign_id)
+        with fraudshield.SessionLocal() as session:
+            campaign = session.get(fraudshield.SecurityCampaignRecord, campaign_id)
     if campaign is None or campaign.report_count < 2:
         return _step("campaign", f"{memory} Not part of a campaign yet.", bool(earlier), "Seen before" if earlier else "New sender",
                      plain="This sender has been reported before." if earlier else "Nobody else has reported this yet.",
@@ -386,7 +386,7 @@ def _tracked(agent: str, node):
 
     from langgraph.config import get_stream_writer
 
-    def run(state: SentinelInvestigationState) -> dict:
+    def run(state: FraudShieldInvestigationState) -> dict:
         try:
             write = get_stream_writer()
         except RuntimeError:  # not streaming (e.g. graph.invoke)
@@ -411,7 +411,7 @@ def _tracked(agent: str, node):
 def build_investigation_graph():
     from langgraph.graph import END, START, StateGraph
 
-    builder = StateGraph(SentinelInvestigationState)
+    builder = StateGraph(FraudShieldInvestigationState)
     for name, node in SPECIALISTS.items():
         builder.add_node(name, _tracked(name, node))
         builder.add_edge(START, name)

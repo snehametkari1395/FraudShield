@@ -28,7 +28,7 @@ FLAGGED_VERDICTS = {"Malicious", "Suspicious"}
 
 
 def _analyse(message: LabelledMessage, body: str | None = None):
-    from app.services.sentinel import analyze_security_report
+    from app.services.fraudshield import analyze_security_report
 
     return analyze_security_report(
         reporter_name="Detection test",
@@ -82,8 +82,8 @@ def run_detection_test(
     """Measure detection on the test set (default) or the practice set."""
     version, messages = SETS[which]
     from app.services.exposure_monitor import save_target
-    from app.services.sentinel import save_supplier
-    from app.services.sentinel_evaluation import isolated_security_database
+    from app.services.fraudshield import save_supplier
+    from app.services.fraudshield_evaluation import isolated_security_database
 
     rows: list[dict] = []
     timings: list[float] = []

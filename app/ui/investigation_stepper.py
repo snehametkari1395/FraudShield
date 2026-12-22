@@ -8,7 +8,7 @@ import json
 
 import streamlit as st
 
-from app.services.sentinel_agents import STEP_LABELS, STEP_ORDER, WORKING_TEXT
+from app.services.fraudshield_agents import STEP_LABELS, STEP_ORDER, WORKING_TEXT
 
 STATES = {
     "waiting": ("○", "gray"),

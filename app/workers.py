@@ -7,7 +7,7 @@ from celery.schedules import crontab
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 celery_app = Celery(
-    "sentineldesk",
+    "fraudshield",
     broker=REDIS_URL,
     backend=REDIS_URL,
 )
@@ -15,17 +15,17 @@ celery_app.conf.task_track_started = True
 celery_app.conf.timezone = "UTC"
 celery_app.conf.beat_schedule = {
     "daily-exposure-scan": {
-        "task": "sentineldesk.daily_exposure_scan",
+        "task": "fraudshield.daily_exposure_scan",
         "schedule": crontab(hour=5, minute=0),
     },
     "refresh-threat-feeds": {
-        "task": "sentineldesk.refresh_threat_feeds",
+        "task": "fraudshield.refresh_threat_feeds",
         "schedule": crontab(minute=0, hour="*/6"),
     },
 }
 
 
-@celery_app.task(name="sentineldesk.daily_exposure_scan")
+@celery_app.task(name="fraudshield.daily_exposure_scan")
 def daily_exposure_scan() -> dict:
     from app.db import initialize_database
     from app.services.exposure_monitor import scan_all_targets
@@ -37,7 +37,7 @@ def daily_exposure_scan() -> dict:
     }
 
 
-@celery_app.task(name="sentineldesk.poll_mailbox")
+@celery_app.task(name="fraudshield.poll_mailbox")
 def poll_mailbox() -> dict:
     gmail_configured = bool(
         os.getenv("GMAIL_CLIENT_ID")
@@ -60,7 +60,7 @@ def poll_mailbox() -> dict:
     }
 
 
-@celery_app.task(name="sentineldesk.refresh_threat_feeds")
+@celery_app.task(name="fraudshield.refresh_threat_feeds")
 def refresh_threat_feeds() -> dict:
     configured = [
         name

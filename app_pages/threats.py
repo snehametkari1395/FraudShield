@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from app.services.production_adapters import adapter_statuses
-from app.services.sentinel import add_threat_indicator, list_threat_indicators
+from app.services.fraudshield import add_threat_indicator, list_threat_indicators
 from app.services.threat_graph import KIND_LABEL, build_threat_graph, campaign_timeline
 from app.ui.style import page_header, palette
 

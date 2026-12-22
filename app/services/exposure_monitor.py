@@ -26,13 +26,13 @@ from typing import Callable, Iterator
 
 from sqlalchemy import select
 
-from app.config import HIBP_API_KEY
+from app.config import HIBP_API_KEY, local_path
 from app.db import SessionLocal
 from app.models import ExposureScanRecord, ExposureTargetRecord
 from app.services.documents import add_audit_entry
 
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
-KEV_CACHE = Path.cwd() / "sentinel-cache" / "kev.json"
+KEV_CACHE = Path.cwd() / local_path("fraudshield-cache") / "kev.json"
 KEV_MAX_AGE = timedelta(hours=24)
 DOMAIN_PATTERN = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 SEVERITY_PENALTY = {"high": 20, "medium": 8, "low": 3, "info": 0}

@@ -3,7 +3,7 @@ and the audit log."""
 
 import streamlit as st
 
-from app.services.sentinel import list_incidents, update_incident_action
+from app.services.fraudshield import list_incidents, update_incident_action
 
 
 def pending_approvals() -> list[tuple]:

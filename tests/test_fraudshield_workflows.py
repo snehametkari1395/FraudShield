@@ -8,16 +8,16 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import Base
 from tests.memory_db import use_memory_database
-from app.services import auth, documents, sentinel, sentinel_workflows as workflows
+from app.services import auth, documents, fraudshield, fraudshield_workflows as workflows
 
 
-class SentinelWorkflowTests(unittest.TestCase):
+class FraudShieldWorkflowTests(unittest.TestCase):
     def setUp(self):
         use_memory_database(self)
-        sentinel.seed_sentinel_demo()
+        fraudshield.seed_fraudshield_demo()
 
     def test_incident_status_and_notes_are_added_to_timeline(self):
-        incident = sentinel.list_incidents()[0]
+        incident = fraudshield.list_incidents()[0]
         self.assertTrue(workflows.update_incident_status(incident.id, "Contained", "Ana"))
         self.assertTrue(workflows.add_incident_note(incident.id, "Blocked the domain.", "Ana"))
         updated = workflows.get_incident(incident.id)
@@ -31,22 +31,22 @@ class SentinelWorkflowTests(unittest.TestCase):
             workflows.add_incident_note(incident.id, "   ")
 
     def test_report_and_campaign_escalation_create_linked_incidents(self):
-        report = sentinel.list_security_reports()[0]
+        report = fraudshield.list_security_reports()[0]
         incident = workflows.create_incident_from_report(report.id, "Ana")
         self.assertEqual(incident.report_ids, [report.id])
         self.assertEqual(incident.severity, report.risk_level)
         self.assertEqual(workflows.get_security_report(report.id).status, "Escalated")
 
-        campaign = sentinel.list_security_campaigns()[0]
+        campaign = fraudshield.list_security_campaigns()[0]
         from_campaign = workflows.create_incident_from_campaign(campaign.id)
         self.assertEqual(len(from_campaign.report_ids), campaign.report_count)
         refreshed = next(
-            item for item in sentinel.list_security_campaigns() if item.id == campaign.id
+            item for item in fraudshield.list_security_campaigns() if item.id == campaign.id
         )
         self.assertEqual(refreshed.status, "Escalated")
 
     def test_report_filters_and_staff_status_messages(self):
-        reports = sentinel.list_security_reports()
+        reports = fraudshield.list_security_reports()
         high = workflows.filter_security_reports(reports, risk_levels=["high"])
         self.assertTrue(all(item.risk_level == "high" for item in high))
         self.assertEqual(
@@ -54,7 +54,7 @@ class SentinelWorkflowTests(unittest.TestCase):
             len(reports),
         )
         self.assertEqual(workflows.filter_security_reports(reports, text="no such text"), [])
-        sentinel.update_report_verdict(reports[0].id, "Benign")
+        fraudshield.update_report_verdict(reports[0].id, "Benign")
         closed = workflows.get_security_report(reports[0].id)
         self.assertIn("safe", workflows.report_status_message(closed))
 
@@ -82,7 +82,7 @@ class SentinelWorkflowTests(unittest.TestCase):
         self.assertIn("Invalid IBAN", titles)
 
     def test_supplier_update_validates_iban_and_delete_removes_it(self):
-        supplier = sentinel.list_suppliers()[0]
+        supplier = fraudshield.list_suppliers()[0]
         with self.assertRaises(ValueError):
             workflows.update_supplier(supplier.id, supplier.name, [], ["DE00123456"], [])
         updated = workflows.update_supplier(
@@ -91,10 +91,10 @@ class SentinelWorkflowTests(unittest.TestCase):
         self.assertEqual(updated.name, "Northstar Medical")
         self.assertEqual(updated.known_domains, ["northstar.example"])
         self.assertTrue(workflows.delete_supplier(supplier.id))
-        self.assertEqual(sentinel.list_suppliers(), [])
+        self.assertEqual(fraudshield.list_suppliers(), [])
 
     def test_trends_cover_thirty_days(self):
-        trends = workflows.security_trends(sentinel.list_security_reports())
+        trends = workflows.security_trends(fraudshield.list_security_reports())
         self.assertEqual(len(trends["daily"]), 30)
         self.assertEqual(sum(item["reports"] for item in trends["daily"]), 3)
         self.assertEqual(trends["this_week"], 3)

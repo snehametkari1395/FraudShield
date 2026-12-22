@@ -21,7 +21,7 @@ from app.models import (
 )
 from app.services import documents
 from app.services.documents import add_audit_entry, is_valid_iban
-from app.services.sentinel import (
+from app.services.fraudshield import (
     create_incident,
     extract_domain,
     extract_sender_address,
@@ -653,7 +653,7 @@ def decide_payment_check(check_id: int, decision: str, author: str) -> PaymentCh
         session.refresh(check)
     sender_domain = extract_domain(extract_sender_address(check.sender)) if check.sender else ""
     if decision == "Fraud confirmed":
-        from app.services.sentinel import add_threat_indicator
+        from app.services.fraudshield import add_threat_indicator
 
         if sender_domain:
             add_threat_indicator("domain", sender_domain, f"Payment fraud: {check.supplier_name}", 90)

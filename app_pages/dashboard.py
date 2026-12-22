@@ -8,14 +8,14 @@ from app.ui.style import page_header, palette
 from app.services.demo_scenario import demo_loaded, seed_hospital_demo
 from app.services.exposure_monitor import latest_scans
 from app.services.security_score import compute_security_score
-from app.services.sentinel import (
+from app.services.fraudshield import (
     defang_url,
     list_incidents,
     list_security_campaigns,
     list_security_reports,
     update_incident_action,
 )
-from app.services.sentinel_workflows import list_payment_checks, money_protected
+from app.services.fraudshield_workflows import list_payment_checks, money_protected
 from app.services.threat_classifier import THREAT_TYPES, label_for
 
 user = st.session_state.authenticated_user

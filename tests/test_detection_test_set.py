@@ -2,7 +2,7 @@ import unittest
 
 from app.services import eval_dataset
 from app.services.detection_test import list_detection_runs, run_detection_test
-from app.services.sentinel import list_security_reports
+from app.services.fraudshield import list_security_reports
 from app.services.threat_classifier import THREAT_TYPES
 from tests.memory_db import use_memory_database
 

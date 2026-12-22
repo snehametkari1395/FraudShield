@@ -3,8 +3,8 @@ import streamlit as st
 
 from app.ui.style import page_header, palette
 from app.services.supplier_risk import all_supplier_risks
-from app.services.sentinel import defang_url, list_suppliers, save_supplier
-from app.services.sentinel_workflows import (
+from app.services.fraudshield import defang_url, list_suppliers, save_supplier
+from app.services.fraudshield_workflows import (
     check_and_record_payment,
     decide_payment_check,
     delete_supplier,

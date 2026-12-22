@@ -50,7 +50,7 @@ if st.session_state.authenticated_user is None:
     st.caption("Local security operations authentication protects this demo workspace.")
     sign_in_tab, sign_up_tab = st.tabs(["Sign in", "Create account"])
     with sign_in_tab:
-        with st.form("paperpilot_sign_in"):
+        with st.form("fraudshield_sign_in"):
             username = st.text_input("Username")
             password = st.text_input("Password", type="password")
             submitted = st.form_submit_button("Sign in", type="primary")
@@ -65,7 +65,7 @@ if st.session_state.authenticated_user is None:
                 st.session_state.authenticated_user = user
                 st.rerun()
     with sign_up_tab:
-        with st.form("paperpilot_sign_up"):
+        with st.form("fraudshield_sign_up"):
             display_name = st.text_input("Display name")
             new_username = st.text_input("New username")
             new_password = st.text_input("New password", type="password")
@@ -117,7 +117,7 @@ def badge(count: int, color: str = "orange") -> str:
 # ---- Personal workspace: a short, separate menu -------------------------------
 if personal:
     personal_home = make_page("personal_home.py", "Home", ":material/home:", default=True)
-    quick_check = make_page("sentinel_quick_check.py", "Check a message", ":material/search_check:")
+    quick_check = make_page("quick_check.py", "Check a message", ":material/search_check:")
     bills_page = make_page("obligations.py", "Bills", ":material/receipt_long:")
     pages = {
         "": [
@@ -149,20 +149,20 @@ else:
 
     # key: (file, plain title, menu title, icon, help)
     catalogue = {
-        "quick_check": ("sentinel_quick_check.py", "Quick check", "Quick check", ":material/search_check:",
+        "quick_check": ("quick_check.py", "Quick check", "Quick check", ":material/search_check:",
                         "Paste a message or link and get a plain answer."),
-        "my_reports": ("sentinel_my_reports.py", "My reports", "My reports", ":material/history:",
+        "my_reports": ("my_reports.py", "My reports", "My reports", ":material/history:",
                        "What you checked or reported, and what the security team did with it."),
-        "clicked": ("sentinel_clicked.py", "I clicked something", ":red[**I clicked something**]",
+        "clicked": ("clicked.py", "I clicked something", ":red[**I clicked something**]",
                     ":material/emergency_home:",
                     "Clicked a link, opened a file or typed a password? Get help now."),
-        "awareness": ("sentinel_awareness.py", "Awareness", "Awareness", ":material/school:",
+        "awareness": ("awareness.py", "Awareness", "Awareness", ":material/school:",
                       "Scam of the week, quizzes and near misses."),
         "copilot": ("chat.py", "Security copilot", "Security copilot", ":material/forum:",
                     "Ask about reports, incidents, campaigns and suppliers."),
-        "simulations": ("sentinel_simulations.py", "Phishing tests", "Phishing tests", ":material/phishing:",
+        "simulations": ("simulations.py", "Phishing tests", "Phishing tests", ":material/phishing:",
                         "Send harmless practice phishing emails and see results per department."),
-        "fraud": ("sentinel_suppliers.py", "Invoices & suppliers",
+        "fraud": ("suppliers.py", "Invoices & suppliers",
                   "Invoices & suppliers" + badge(counts["payments"], "red"), ":material/payments:",
                   "Check payment requests against known supplier bank details."),
         "cases": ("cases.py", "Invoice risk cases", "Invoice risk cases", ":material/gpp_maybe:",
@@ -177,28 +177,30 @@ else:
                    "Drafted replies and actions on documents, waiting for approval."),
         "overview": ("dashboard.py", "Overview", "Overview", ":material/space_dashboard:",
                      "Reports, campaigns, incidents and payments at a glance."),
-        "inspect": ("sentinel_reports.py", "Inspect (advanced)", "Inspect (advanced)", ":material/mail_lock:",
+        "inspect": ("reports.py", "Inspect (advanced)", "Inspect (advanced)", ":material/mail_lock:",
                     "Upload an .eml, PDF or link and watch each agent's finding."),
-        "investigation": ("sentinel_investigation.py", "Investigations", "Investigations", ":material/troubleshoot:",
+        "investigation": ("investigation.py", "Investigations", "Investigations", ":material/troubleshoot:",
                           "Full evidence for one reported message."),
-        "campaigns": ("sentinel_campaigns.py", "Campaigns", "Campaigns" + badge(counts["campaigns"]), ":material/hub:",
+        "campaigns": ("campaigns.py", "Campaigns", "Campaigns" + badge(counts["campaigns"]), ":material/hub:",
                       "Similar reports grouped into campaigns."),
-        "threats": ("sentinel_threats.py", "Threat intel", "Threat intel", ":material/dataset:",
+        "threats": ("threats.py", "Threat intel", "Threat intel", ":material/dataset:",
                     "Bad domains, IBANs and senders, plus threat feeds."),
-        "threat_log": ("sentinel_threat_log.py", "Threat log", "Threat log", ":material/table_view:",
+        "threat_log": ("threat_log.py", "Threat log", "Threat log", ":material/table_view:",
                        "Every check in one table: filter, search and export."),
-        "departments": ("sentinel_departments.py", "Departments", "Departments", ":material/domain:",
+        "departments": ("departments.py", "Departments", "Departments", ":material/domain:",
                         "Reports, clicks and scams per department (no names)."),
-        "approvals": ("sentinel_approvals.py", "Approvals", "Approvals" + badge(counts["approvals"]),
+        "approvals": ("approvals.py", "Approvals", "Approvals" + badge(counts["approvals"]),
                       ":material/rule:", "Every action waiting for a human decision."),
-        "incidents": ("sentinel_incidents.py", "Incidents", "Incidents", ":material/emergency:",
+        "incidents": ("incidents.py", "Incidents", "Incidents", ":material/emergency:",
                       "Open incidents with owner, deadline, checklist and timeline."),
-        "exposure": ("sentinel_exposure.py", "Exposure monitor", "Exposure monitor", ":material/radar:",
+        "exposure": ("exposure.py", "Exposure monitor", "Exposure monitor", ":material/radar:",
                      "Watched domains and leaked accounts."),
-        "reports": ("sentinel_reports_management.py", "Reports", "Reports", ":material/summarize:",
+        "reports": ("reports_management.py", "Reports", "Reports", ":material/summarize:",
                     "Weekly and monthly management reports."),
-        "ai_ops": ("sentinel_ai_ops.py", "AI Ops", "AI Ops", ":material/monitoring:",
+        "ai_ops": ("ai_ops.py", "AI Ops", "AI Ops", ":material/monitoring:",
                    "Detection quality, drift and model costs."),
+        "ai_usage": ("ai_usage.py", "AI usage", "AI usage", ":material/data_usage:",
+                     "Which AI models run, who uses them, tokens, cost and limits."),
         "settings": ("developer.py", "Developer settings", "Developer settings", ":material/tune:",
                      "Model, tools, prompt, limits and evaluation."),
         "users": ("admin_users.py", "Users & roles", "Users & roles", ":material/group:",
@@ -221,7 +223,7 @@ else:
         sections["Security"] = ["overview", "inspect", "investigation", "threat_log", "campaigns", "threats",
                                 "departments", "approvals", "incidents", "exposure", "reports"]
     if role == "Admin":
-        sections["Admin"] = ["ai_ops", "settings", "users", "integrations", "audit"]
+        sections["Admin"] = ["ai_ops", "ai_usage", "settings", "users", "integrations", "audit"]
 
     page_links = {}
     for keys in sections.values():

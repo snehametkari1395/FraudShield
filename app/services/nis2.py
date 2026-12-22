@@ -11,8 +11,8 @@ from datetime import datetime, timedelta, timezone
 from app.config import ORGANISATION_NAME
 from app.models import IncidentRecord
 from app.services import sender_signals
-from app.services.sentinel import defang_url, extract_domain, extract_sender_address
-from app.services.sentinel_workflows import get_security_report, task_progress
+from app.services.fraudshield import defang_url, extract_domain, extract_sender_address
+from app.services.fraudshield_workflows import get_security_report, task_progress
 from app.services.threat_classifier import label_for
 
 TO_FILL = "_[to fill in]_"

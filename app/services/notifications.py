@@ -7,8 +7,8 @@ Built from existing records on each call; nothing is stored or sent.
 from datetime import datetime, timedelta, timezone
 
 from app.services.detection_test import list_detection_runs
-from app.services.sentinel import list_analyst_feedback, list_incidents, list_security_campaigns
-from app.services.sentinel_workflows import incident_deadline_status
+from app.services.fraudshield import list_analyst_feedback, list_incidents, list_security_campaigns
+from app.services.fraudshield_workflows import incident_deadline_status
 
 RESPONDER_ROLES = {"Admin", "Security analyst"}
 DRIFT_DROP = 0.05           # recall falling by 5 points between saved test runs
@@ -126,7 +126,7 @@ def mark_seen(username: str, keys: set[str]) -> None:
 
 def attention_counts() -> dict[str, int]:
     """Numbers for the sidebar badges: things waiting for a person to act."""
-    from app.services.sentinel_workflows import list_payment_checks
+    from app.services.fraudshield_workflows import list_payment_checks
 
     pending_actions = sum(
         1

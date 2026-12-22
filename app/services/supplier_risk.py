@@ -8,7 +8,7 @@ amounts, and whether there is a phone number to confirm changes.
 from statistics import mean, pstdev
 
 from app.models import SupplierRecord
-from app.services.sentinel import (
+from app.services.fraudshield import (
     extract_domain,
     extract_sender_address,
     find_lookalike_domains,
@@ -16,7 +16,7 @@ from app.services.sentinel import (
     list_suppliers,
 )
 from app.services.sender_signals import link_hosts
-from app.services.sentinel_workflows import list_payment_checks
+from app.services.fraudshield_workflows import list_payment_checks
 
 LEVELS = ((50, "High", "red"), (25, "Medium", "orange"), (0, "Low", "green"))
 

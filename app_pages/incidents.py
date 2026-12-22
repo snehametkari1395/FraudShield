@@ -8,7 +8,7 @@ from app.services.nis2 import draft_nis2_report, nis2_deadlines
 from app.ui.admin_panels import approval_queue, pending_approvals
 from app.ui.style import page_header, palette
 from app.services.auth import list_users
-from app.services.sentinel import (
+from app.services.fraudshield import (
     create_incident,
     list_incidents,
     list_playbooks,
@@ -17,7 +17,7 @@ from app.services.sentinel import (
     update_incident_action,
     search_playbooks,
 )
-from app.services.sentinel_workflows import (
+from app.services.fraudshield_workflows import (
     INCIDENT_STATUSES,
     add_incident_note,
     add_incident_task,

@@ -1,11 +1,11 @@
 import streamlit as st
 
 from app.ui.style import page_header
-from app.services.sentinel import (
+from app.services.fraudshield import (
     list_security_campaigns,
     list_security_reports,
 )
-from app.services.sentinel_workflows import (
+from app.services.fraudshield_workflows import (
     CAMPAIGN_STATUSES,
     create_incident_from_campaign,
     update_campaign_status,

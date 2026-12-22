@@ -12,14 +12,14 @@ from datetime import datetime, timezone
 from app.services import sender_signals
 from app.services.documents import _normalize_iban, is_valid_iban
 from app.services.exposure_monitor import monitored_domains
-from app.services.sentinel import (
+from app.services.fraudshield import (
     extract_domain,
     extract_sender_address,
     list_security_campaigns,
     list_security_reports,
     list_suppliers,
 )
-from app.services.sentinel_workflows import list_payment_checks, mask_iban
+from app.services.fraudshield_workflows import list_payment_checks, mask_iban
 from app.services.threat_classifier import WELL_KNOWN_DOMAINS, label_for
 
 IBAN_IN_TEXT = re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,3})?\b")

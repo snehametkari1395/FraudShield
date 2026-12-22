@@ -4,20 +4,20 @@ from datetime import date
 import streamlit as st
 
 from app.ui.style import page_header
-from app.services.sentinel_reporting import (
-    build_sentinel_json_report,
-    build_sentinel_pdf_report,
+from app.services.fraudshield_reporting import (
+    build_fraudshield_json_report,
+    build_fraudshield_pdf_report,
 )
-from app.services.sentinel import (
+from app.services.fraudshield import (
     list_analyst_feedback,
     list_security_reports,
 )
-from app.services.sentinel import (
+from app.services.fraudshield import (
     build_siem_events,
     get_observability_summary,
     get_security_evaluation,
 )
-from app.services.sentinel_evaluation import run_sentinel_evaluation
+from app.services.fraudshield_evaluation import run_fraudshield_evaluation
 from app.services.retention import apply_retention_policy
 from app.services.executive_report import build_executive_pdf, kpis, monthly_summary
 
@@ -98,14 +98,14 @@ json_left, pdf_right = st.columns(2)
 with json_left:
     st.download_button(
         "Download management JSON",
-        data=build_sentinel_json_report(),
+        data=build_fraudshield_json_report(),
         file_name="fraudshield-management.json",
         mime="application/json",
         width="stretch",
     )
 with pdf_right:
     try:
-        pdf = build_sentinel_pdf_report()
+        pdf = build_fraudshield_pdf_report()
         st.download_button(
             "Download management PDF",
             data=pdf,
@@ -156,7 +156,7 @@ st.caption(
     "for regulatory review."
 )
 threshold = st.slider("Evaluation threshold", 0, 100, 30)
-labelled = run_sentinel_evaluation(threshold)
+labelled = run_fraudshield_evaluation(threshold)
 st.subheader("Labelled synthetic evaluation")
 st.dataframe(
     labelled["case_results"],

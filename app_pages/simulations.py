@@ -1,9 +1,9 @@
 import pandas as pd
 import streamlit as st
 
-from app.config import SENTINEL_PUBLIC_URL
+from app.config import FRAUDSHIELD_PUBLIC_URL
 from app.ui.style import page_header
-from app.services.sentinel_simulations import (
+from app.services.fraudshield_simulations import (
     SIMULATION_TEMPLATES,
     create_simulation,
     delete_simulation,
@@ -33,7 +33,7 @@ with new_tab:
     template = SIMULATION_TEMPLATES[template_key]
     with st.expander("Preview the email", icon=":material/mail:"):
         st.markdown(f"**From:** {template['sender']}  \n**Subject:** {template['subject'].format(name='Alex')}")
-        st.code(template["body"].format(name="Alex", link=f"{SENTINEL_PUBLIC_URL}/simulation/…"), language=None, wrap_lines=True)
+        st.code(template["body"].format(name="Alex", link=f"{FRAUDSHIELD_PUBLIC_URL}/simulation/…"), language=None, wrap_lines=True)
         st.markdown("**Warning signs staff should spot**")
         for flag in template["red_flags"]:
             st.markdown(f"- {flag}")
@@ -154,7 +154,7 @@ with results_tab:
     with st.expander("Messages to send", icon=":material/outgoing_mail:"):
         st.caption(
             "FraudShield doesn't send email itself. Send each message from your mail system, "
-            f"and make sure staff can reach {SENTINEL_PUBLIC_URL} so the training link works."
+            f"and make sure staff can reach {FRAUDSHIELD_PUBLIC_URL} so the training link works."
         )
         for target in targets:
             message = render_simulation_email(simulation.template_key, target)

@@ -2,8 +2,8 @@
 
 import streamlit as st
 
-from app.services.sentinel import create_incident
-from app.services.sentinel_workflows import CLICK_ACTIONS, add_incident_note
+from app.services.fraudshield import create_incident
+from app.services.fraudshield_workflows import CLICK_ACTIONS, add_incident_note
 from app.ui.style import page_header
 
 user = st.session_state.authenticated_user

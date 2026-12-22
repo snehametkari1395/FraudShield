@@ -14,9 +14,9 @@ from reportlab.pdfgen import canvas
 
 from app.config import ORGANISATION_NAME
 from app.services.security_score import compute_security_score
-from app.services.sentinel import list_incidents, list_security_reports
-from app.services.sentinel_simulations import department_test_results
-from app.services.sentinel_workflows import incident_deadline_status, list_payment_checks
+from app.services.fraudshield import list_incidents, list_security_reports
+from app.services.fraudshield_simulations import department_test_results
+from app.services.fraudshield_workflows import incident_deadline_status, list_payment_checks
 from app.services.threat_classifier import label_for
 
 THREAT_VERDICTS = {"Malicious", "Suspicious"}

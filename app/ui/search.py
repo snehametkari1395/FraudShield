@@ -11,8 +11,8 @@ def _hit(label: str, caption: str, page_key: str, state: dict | None = None) -> 
 
 
 def _search(needle: str, user, pages: list[tuple[str, st.Page]]) -> list[tuple[str, list[dict]]]:
-    from app.services.sentinel import list_incidents, list_security_reports, list_suppliers, list_threat_indicators
-    from app.services.sentinel_workflows import filter_security_reports
+    from app.services.fraudshield import list_incidents, list_security_reports, list_suppliers, list_threat_indicators
+    from app.services.fraudshield_workflows import filter_security_reports
 
     groups = []
     page_hits = [(title, page) for title, page in pages if needle in title.casefold()]
