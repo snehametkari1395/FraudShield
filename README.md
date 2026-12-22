@@ -42,6 +42,10 @@ provider is used only after explicit consent.
 - Deterministic checks first: SPF/DKIM/DMARC results, reply-to mismatches,
   lookalike domains, URL and IP extraction, attachment type and SHA-256 hashes,
   urgency/credential/payment language
+- Attachment check without opening anything: Office macros, documents that load
+  a template from the internet, PDFs with scripts or launch commands, zips with
+  programs or a password, HTML login pages, programs named like documents
+  (a static check, not a sandbox)
 - LangGraph investigation: five checks run in parallel (sender, links,
   attachments, language, scam type), then verdict and campaign. A live stepper
   shows each finding as soon as it is found: one everyday sentence per step,
@@ -74,8 +78,14 @@ provider is used only after explicit consent.
   checked messages are compared with them
 - Training: 12 "what do you do?" quiz questions with shuffled answers, and
   8 practice phishing emails for phishing tests
-- Telegram bot and webhook are marked "Coming soon". Setup for all of these:
-  [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)
+- Microsoft 365 mailbox scan (organisation): checks new mail in the mailboxes
+  you name, read-only, filed under each person's department; every 30 minutes
+  with the background worker, or "Scan mailboxes now"
+- Telegram bot: staff forward a suspicious message and get a plain answer;
+  only allow-listed Telegram users can use it
+- Webhook: flagged reports and new incidents are sent, signed, to your own
+  system (SIEM, ticketing, chat); no email text or links are sent
+- Setup for all of these: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)
 - Named scam types: password phishing, invoice fraud, CEO fraud, delivery,
   job, tech-support, prize, extortion, tax/government, bank, QR-code and
   malware scams, each with plain advice for staff
@@ -139,6 +149,40 @@ provider is used only after explicit consent.
   PostgreSQL (or a local SQLite file when PostgreSQL is not configured)
 - Reported email text is passed as untrusted data, never as instructions
 - Local mode without an API key: document search only
+- "Explain with AI" (second opinion) on Quick check: the AI explains the
+  verdict in plain words and says whether it agrees. It can't change the
+  verdict; when it disagrees, the disagreement goes to the audit log for an
+  analyst
+- "How the agents work" page: both LangGraph graphs drawn from the code, the
+  tools each one uses, and when FraudShield uses rules, a fixed workflow, RAG
+  or an agent
+
+**Screenshots and QR codes**
+- Quick check accepts a screenshot of a text, WhatsApp message or email.
+  QR codes in the picture are read on your machine (zxing-cpp); with your
+  consent, the AI reads the text in the picture and FraudShield checks it like
+  a pasted message. Images are checked by content, shrunk, and re-saved
+  without EXIF data (location, device) before anything is sent
+
+**MCP server (use FraudShield from Claude Desktop and other AI apps)**
+- `integrations/mcp_server/server.py` offers 8 tools over the Model Context
+  Protocol: check a message, verify a supplier payment, overview, what to fix
+  first, active campaigns, recent reports, playbooks and threat-log search.
+  Only *check a message* writes anything (it files a report); drafting
+  outside actions is deliberately not offered. Claude Desktop config
+  (`claude_desktop_config.json`):
+
+  ```json
+  {"mcpServers": {"fraudshield": {
+      "command": "E:\\claude-project\\FraudShield\\.venv\\Scripts\\python.exe",
+      "args": ["E:\\claude-project\\FraudShield\\integrations\\mcp_server\\server.py"]}}}
+  ```
+
+**Guided tour**
+- Check → Guided tour walks a reviewer through 8 steps (load sample data,
+  check a scam, investigate, campaign, fake invoice, approval, Assistant,
+  agent graph) with copyable sample messages. It shows only the steps your
+  role can open
 
 **Platform**
 - Login with roles (Admin, Security analyst, Finance, Staff), Argon2 password
@@ -214,19 +258,29 @@ organisations. Fact checks (domains, IBANs, authentication results) are plain
 code; the LLM only explains and summarises, so email text cannot argue it out
 of a fact. Every response action needs analyst approval.
 
+## Online demo and reflection
+
+- Deploying to Render or Streamlit Community Cloud: [docs/DEPLOY.md](docs/DEPLOY.md)
+- Known problems and what I'd do next: [docs/REFLECTION.md](docs/REFLECTION.md)
+
 ## Important current limitations
 
 - **The AI assistant has not been tested against a live API key yet.** Without a
-  key it runs in local mode (document search only).
+  key it runs in local mode (document search only). The evaluation for its
+  answers is ready (docs/EVALUATION.md §5) but needs a key to run.
+- **Reading text from screenshots sends the image to the AI provider** (after
+  consent, without EXIF data). QR codes are read locally.
 - **Document search** combines keyword (BM25-style) ranking with simple local
   vectors, not model embeddings.
-- **No organisation-wide mailbox scanning.** Staff report with the Outlook or
-  Gmail button, or paste/upload; personal mode can scan your own Gmail
-  (read-only). Scanning every staff mailbox would need Microsoft 365 or Google
-  Workspace admin rights.
+- **Organisation-wide scanning is Microsoft 365 only.** Google Workspace
+  mailboxes aren't scanned (people can scan their own Gmail in personal mode).
+- **The attachment check is static.** It reads files without running them; it
+  isn't a sandbox, so a well-hidden harmful file can still pass.
 - **Integrations are tested with fakes, not real accounts.** The Outlook
-  add-in, Gmail add-on, Gmail scan and Google/Microsoft sign-in need your own
-  accounts and keys (docs/INTEGRATIONS.md).
+  add-in, Gmail add-on, Gmail scan, Microsoft 365 scan, Telegram bot and
+  Google/Microsoft sign-in need your own accounts and keys
+  (docs/INTEGRATIONS.md). The Outlook panel and the webhook were run locally
+  in a browser with a pretend Outlook.
 - **Most external threat lookups need API keys.** OpenPhish works without
   one; URLhaus and the others need free or paid keys.
 - **Phishing tests don't send email.** FraudShield prepares the messages; they
@@ -349,6 +403,10 @@ account.
 | Hard | Evaluation report (Ragas) | [docs/EVALUATION.md](docs/EVALUATION.md), System settings → Evaluation |
 | Hard | Agent that learns from feedback | Poorly rated questions and comments become prompt lessons for that user |
 | Hard | External data enrichment | Safe Browsing and RDAP lookups during investigations and chat |
+| Extra | Assistant answer evaluation | Right tool, key facts, injection resistance, Ragas faithfulness: [docs/EVALUATION.md](docs/EVALUATION.md) §5 |
+| Extra | Multimodal input | Screenshot and QR-code check on Quick check |
+| Extra | MCP server | `integrations/mcp_server/server.py` |
+| Extra | Agent graph view | Assistant → How the agents work |
 
 ## Tests
 

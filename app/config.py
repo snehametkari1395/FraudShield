@@ -1,4 +1,5 @@
 import os
+import re
 
 from dotenv import load_dotenv
 
@@ -76,7 +77,8 @@ EMBEDDING_MODEL = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
 SAFE_BROWSING_API_KEY = os.getenv("GOOGLE_SAFE_BROWSING_API_KEY", "")
 DATABASE_URL = _env("FRAUDSHIELD_DB_URL") or f"sqlite:///./{local_path('fraudshield.db')}"
 REDIS_URL = os.getenv("REDIS_URL", "")
-POSTGRES_URL = os.getenv("POSTGRES_URL", "")
+# Hosts such as Render give postgres://...; SQLAlchemy needs the installed psycopg 3 driver named.
+POSTGRES_URL = re.sub(r"^postgres(?:ql)?://", "postgresql+psycopg://", os.getenv("POSTGRES_URL", ""))
 LANGFUSE_HOST = os.getenv("LANGFUSE_HOST", "")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")

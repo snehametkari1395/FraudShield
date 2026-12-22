@@ -221,6 +221,10 @@ else:
                          ":material/extension:", "Outlook and Gmail report buttons, Gmail scan, sign-in and feeds."),
         "audit": ("admin_audit.py", "Audit log", "Audit log", ":material/policy:",
                   "Who did what, and when."),
+        "tour": ("demo_tour.py", "Guided tour", "Guided tour", ":material/tour:",
+                 "Eight short steps through FraudShield, with sample data."),
+        "agent_graph": ("agent_graph.py", "How the agents work", "How the agents work", ":material/account_tree:",
+                        "The LangGraph graphs behind the investigation and the assistant."),
     }
 
     # Section -> menu entries. Each entry is (menu label, pages); an entry with
@@ -229,7 +233,7 @@ else:
         return label + badge(count, color), keys
 
     sections: dict[str, list[tuple[str, list[str]]]] = {
-        "Check": [entry("Quick check", ["quick_check", "my_reports"])],
+        "Check": [entry("Guided tour", ["tour"]), entry("Quick check", ["quick_check", "my_reports"])],
     }
     if analyst:
         sections["Check"].append(entry("Inspect (step by step)", ["inspect"]))
@@ -250,7 +254,7 @@ else:
             sections["Finance"].append(entry("Incidents", ["incidents"]))
     sections["People"] = [
         entry("Awareness & risk", ["awareness"] + (["departments", "simulations"] if analyst else [])),
-        entry("Assistant", ["copilot"]),
+        entry("Assistant", ["copilot", "agent_graph"]),
     ]
     if role == "Admin":
         sections["Admin"] = [
@@ -320,7 +324,7 @@ def notification_bell(user) -> None:
 def switch_workspace() -> None:
     st.session_state.workspace = st.session_state.workspace_choice
     st.session_state.workspace_switched = True
-    for key in ("quick_result", "quick_clicked", "quick_open", "quick_steps"):
+    for key in ("quick_result", "quick_clicked", "quick_open", "quick_steps", "quick_read"):
         st.session_state.pop(key, None)
 
 
@@ -440,7 +444,7 @@ with st.sidebar:
             st.session_state.authenticated_user = None
             sso_logout()
             for key in ("seen_notifications", "workspace", "workspace_choice", "quick_result",
-                        "quick_clicked", "quick_open", "quick_steps", "_chat_defaults_loaded", "clicked_page_done",
+                        "quick_clicked", "quick_open", "quick_steps", "quick_read", "_chat_defaults_loaded", "clicked_page_done",
                         "global_search_query", "gmail_results", "feed_results"):
                 st.session_state.pop(key, None)
             st.rerun()

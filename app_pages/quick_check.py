@@ -11,7 +11,12 @@ from app.services.fraudshield import parse_pasted_message
 from app.services.fraudshield_agents import stream_investigation
 from app.ui.investigation_stepper import LiveStepper, steps_by_agent, why_link
 from app.services.fraudshield_workflows import CLICK_ACTIONS, get_security_report, report_click
+from app.services.screenshot_check import (
+    NoVisionModel, message_from_screenshot, prepare_image, read_qr_codes, read_screenshot_text, vision_available,
+)
+from app.services.second_opinion import AiDeclined, NoAiProvider, provider_available, second_opinion
 from app.services.threat_classifier import THREAT_TYPES, UNCLASSIFIED
+from app.services.usage_limits import UsageLimitError
 
 user = st.session_state.authenticated_user
 first_name = (user.display_name or user.username).split()[0]
@@ -25,6 +30,43 @@ ANSWERS = {
     "Phishing test": ("blue", ":material/school:", "Well spotted!", "This was a practice test from IT."),
 }
 
+STANCE = {
+    "agree": ("green", ":material/thumb_up:", "The AI agrees with this answer."),
+    "disagree": ("orange", ":material/flag:", "The AI sees it differently. The security team has been told."),
+    "unsure": ("gray", ":material/help:", "The AI isn't sure either."),
+}
+
+
+def ai_second_opinion(report) -> None:
+    """On request, an AI explains the answer in plain words and says whether it agrees."""
+    provider = provider_available()
+    if not provider:
+        return
+    opinions = st.session_state.setdefault("quick_opinions", {})
+    opinion = opinions.get(report.id)
+    if opinion is None:
+        if st.button("Explain with AI", icon=":material/auto_awesome:", width="stretch",
+                     help=f"{provider} explains the answer in plain words and double-checks it. "
+                          "The answer above comes from FraudShield's own checks either way."):
+            try:
+                with st.spinner("Asking the AI…"):
+                    opinions[report.id] = second_opinion(report, user.username)
+                st.rerun()
+            except (NoAiProvider, AiDeclined, UsageLimitError) as error:
+                st.warning(str(error) or "The AI couldn't explain this one.")
+            except Exception:  # noqa: BLE001 - provider or network trouble
+                st.warning("The AI service isn't reachable right now. The answer above still stands.")
+        return
+    colour, icon, stance_text = STANCE[opinion.stance]
+    with st.container(border=True):
+        st.markdown("**:material/auto_awesome: In plain words**")
+        st.markdown(opinion.explanation)
+        st.markdown(f":{colour}[{icon} {stance_text}]" + (f" {opinion.reason}" if opinion.reason else ""))
+        for step in opinion.next_steps:
+            st.markdown(f"- {step}")
+        st.caption(f"Written by AI ({provider}). It can be wrong; it can't change FraudShield's answer.")
+
+
 # One narrow column, centred: comfortable on a phone and on a desktop.
 with st.container(horizontal_alignment="center"), st.container(width=560):
     st.markdown(f"## Hi {first_name} 👋")
@@ -35,26 +77,73 @@ with st.container(horizontal_alignment="center"), st.container(width=560):
     show_form = st.session_state.get("quick_open") or not st.session_state.get("quick_result")
     if show_form:
         with st.container(border=True):
-            kind = st.segmented_control("It came as", ["Email", "Text (SMS)"], default="Email", required=True)
-            text = st.text_area(
-                "Paste the message",
-                height=180,
-                placeholder="Copy the whole message, including who sent it, and paste it here.",
-            )
+            kind = st.segmented_control("It came as", ["Email", "Text (SMS)", "Screenshot"],
+                                        default="Email", required=True)
+            text, upload, consent = "", None, False
+            if kind == "Screenshot":
+                upload = st.file_uploader(
+                    "Add a screenshot or photo", type=["png", "jpg", "jpeg", "webp", "gif"],
+                    help="A screenshot of a text, WhatsApp, email or letter, or a photo of a QR code.",
+                )
+                provider = vision_available()
+                if provider:
+                    consent = st.checkbox(
+                        f"Let the AI ({provider}) read the text in the picture",
+                        help="The picture is sent to the AI provider only to copy out the text. "
+                             "QR codes are read on this computer. The verdict comes from FraudShield's own checks.",
+                    )
+                else:
+                    st.caption("No AI key is set, so only QR codes in the picture can be read.")
+            else:
+                text = st.text_area(
+                    "Paste the message",
+                    height=180,
+                    placeholder="Copy the whole message, including who sent it, and paste it here.",
+                )
             if st.button("Check it", type="primary", width="stretch", icon=":material/shield:"):
-                if not text.strip():
+                st.session_state.pop("quick_read", None)
+                message, report_type = None, "SMS" if kind == "Text (SMS)" else "Email"
+                if kind == "Screenshot":
+                    if upload is None:
+                        st.warning("Add a picture first.")
+                    else:
+                        try:
+                            png, _ = prepare_image(upload.getvalue())
+                            codes = read_qr_codes(png)
+                            read = None
+                            if consent:
+                                with st.spinner("Reading the picture…"):
+                                    read = read_screenshot_text(png, user.username)
+                            message = message_from_screenshot(read, codes)
+                            report_type = message.pop("report_type")
+                            channel = message.pop("channel")
+                            if not message["body"].strip():
+                                message = None
+                                st.warning(
+                                    "No message or QR code found in the picture. "
+                                    + ("Try a clearer screenshot, or paste the text instead." if consent
+                                       else "Tick the box to let the AI read the text, or paste it instead.")
+                                )
+                            else:
+                                st.session_state.quick_read = (channel, message["body"])
+                        except (ValueError, NoVisionModel, UsageLimitError) as error:
+                            st.error(str(error))
+                        except Exception:  # noqa: BLE001 - network or provider trouble: keep the page usable
+                            st.error("The AI service couldn't read the picture right now. Paste the text instead.")
+                elif not text.strip():
                     st.warning("Paste the message first.")
                 else:
                     message = parse_pasted_message(text) if kind == "Email" else {
                         "subject": "", "sender": "", "reply_to": "", "raw_headers": "", "body": text,
                     }
+                if message is not None:
                     with st.container(border=True):
                         stepper = LiveStepper("Simple")
                         result = {}
                         for event in stream_investigation({
                             "reporter_name": user.display_name,
                             "department": PERSONAL_DEPARTMENT if personal else "Staff",
-                            "report_type": "SMS" if kind != "Email" else "Email",
+                            "report_type": report_type,
                             **message,
                             "eml_attachment_data": [],
                         }):
@@ -70,7 +159,6 @@ with st.container(horizontal_alignment="center"), st.container(width=560):
                         )
                     st.session_state.quick_open = False
                     st.rerun()
-
 
     if show_form and not st.session_state.get("quick_result"):
         st.caption("SIGNS OF A SCAM")
@@ -92,6 +180,10 @@ with st.container(horizontal_alignment="center"), st.container(width=560):
         with st.container(border=True):
             st.markdown(f"# :{colour}[{headline}]")
             st.markdown(f"**{line}**")
+            if st.session_state.get("quick_read"):
+                channel, body = st.session_state.quick_read
+                with st.expander(f"What FraudShield read in the picture ({channel})"):
+                    st.text(body)
             if verdict["verdict"] in {"Malicious", "Suspicious"} and report and report.indicators:
                 top = max(report.indicators, key=lambda item: item.get("points", 0))
                 st.markdown(f"Why: {top['title'].lower()}.")
@@ -102,6 +194,9 @@ with st.container(horizontal_alignment="center"), st.container(width=560):
                 "Saved in your scam checks." if personal
                 else "The security team has a copy. You don't need to forward it."
             )
+
+        if report is not None:
+            ai_second_opinion(report)
 
         if st.session_state.get("quick_clicked"):
             st.success(st.session_state.quick_clicked, icon=":material/support_agent:")
@@ -149,7 +244,7 @@ with st.container(horizontal_alignment="center"), st.container(width=560):
             LiveStepper("Simple", steps=st.session_state.quick_steps, why_agent=verdict.get("why_agent", ""))
 
         if st.button("Check another message", width="stretch", icon=":material/refresh:"):
-            for key in ("quick_result", "quick_clicked", "quick_steps"):
+            for key in ("quick_result", "quick_clicked", "quick_steps", "quick_read"):
                 st.session_state.pop(key, None)
             st.session_state.quick_open = True
             st.rerun()

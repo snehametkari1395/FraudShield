@@ -66,12 +66,16 @@ def parse_eml(raw: bytes) -> dict:
         filename = part.get_filename()
         payload = part.get_payload(decode=True)
         if filename and payload:
+            from app.services.attachment_inspect import inspect_attachment
+
             attachments.append(
                 {
                     "filename": filename,
                     "mime_type": content_type,
                     "sha256": hashlib.sha256(payload).hexdigest(),
                     "size": str(len(payload)),
+                    # What's inside, read without opening or running it.
+                    "findings": inspect_attachment(filename, payload),
                 }
             )
         elif content_type == "text/plain" and payload:
@@ -411,6 +415,12 @@ def analyze_security_report(
         indicator["points"] = points
         indicators.append(indicator)
     for attachment in attachments:
+        for finding in (attachment.get("findings") or [])[:4] if isinstance(attachment, dict) else []:
+            points = int(finding.get("points", 0))
+            score += points
+            indicators.append({"points": points, "code": finding["code"], "title": finding["title"],
+                               "detail": finding["detail"], "severity": "high" if points >= 40 else "medium"})
+    for attachment in attachments:
         # An Office file whose declared type doesn't match its name.
         filename = attachment.get("filename", "")
         mime_type = attachment.get("mime_type", "")
@@ -511,6 +521,9 @@ def analyze_security_report(
             record.id,
             f"{report_type} report scored {record.score}/100",
         )
+        from app.services.webhooks import notify_report
+
+        notify_report(record)
         return record
 
 
@@ -786,6 +799,9 @@ def create_incident(
         session.add(incident)
         session.commit()
         session.refresh(incident)
+        from app.services.webhooks import notify_incident
+
+        notify_incident(incident)
         return incident
 
 

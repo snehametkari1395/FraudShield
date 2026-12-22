@@ -18,6 +18,10 @@ celery_app.conf.beat_schedule = {
         "task": "fraudshield.daily_exposure_scan",
         "schedule": crontab(hour=5, minute=0),
     },
+    "poll-mailboxes": {
+        "task": "fraudshield.poll_mailbox",
+        "schedule": crontab(minute="*/30"),
+    },
     "refresh-threat-feeds": {
         "task": "fraudshield.refresh_threat_feeds",
         "schedule": crontab(minute=0, hour="*/6"),
@@ -39,25 +43,17 @@ def daily_exposure_scan() -> dict:
 
 @celery_app.task(name="fraudshield.poll_mailbox")
 def poll_mailbox() -> dict:
-    gmail_configured = bool(
-        os.getenv("GMAIL_CLIENT_ID")
-        and os.getenv("GMAIL_CLIENT_SECRET")
-    )
-    microsoft_configured = bool(
-        os.getenv("MICROSOFT_CLIENT_ID")
-        and os.getenv("MICROSOFT_CLIENT_SECRET")
-    )
-    if not gmail_configured and not microsoft_configured:
-        return {
-            "ran": False,
-            "reason": "Mailbox OAuth credentials are not configured",
-            "checked_at": datetime.now(timezone.utc).isoformat(),
-        }
-    return {
-        "ran": False,
-        "reason": "Mailbox adapter implemented; live polling requires provider consent",
-        "checked_at": datetime.now(timezone.utc).isoformat(),
-    }
+    """Check new mail in the organisation's Microsoft 365 mailboxes (read-only)."""
+    from app.db import initialize_database
+    from app.services import m365_scan
+
+    checked_at = datetime.now(timezone.utc).isoformat()
+    if not m365_scan.is_configured():
+        return {"ran": False, "reason": "Microsoft 365 scanning is not set up", "checked_at": checked_at}
+    initialize_database()
+    summary = m365_scan.scan_mailboxes(hours=2)
+    return {"ran": True, "mailboxes": summary["mailboxes"], "checked": summary["checked"],
+            "flagged": len(summary["flagged"]), "errors": len(summary["errors"]), "checked_at": checked_at}
 
 
 @celery_app.task(name="fraudshield.refresh_threat_feeds")

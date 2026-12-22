@@ -1,0 +1,32 @@
+# Render blueprint: the Streamlit app and PostgreSQL. See docs/DEPLOY.md.
+# Render -> New -> Blueprint -> pick this repository. Secrets are entered in Render, never here.
+services:
+  - type: web
+    name: fraudshield
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerCommand: >-
+      sh -c "streamlit run app/ui/streamlit_app.py --server.port $PORT --server.address 0.0.0.0
+      --server.headless true"
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: POSTGRES_URL
+        fromDatabase:
+          name: fraudshield-db
+          property: connectionString
+      # Filled in by you in the Render dashboard (sync: false keeps them out of this file).
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: LANGSMITH_API_KEY
+        sync: false
+      - key: FRAUDSHIELD_PUBLIC_URL
+        sync: false
+
+databases:
+  - name: fraudshield-db
+    databaseName: fraudshield
+    user: fraudshield
+    plan: free

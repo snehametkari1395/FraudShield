@@ -1,0 +1,82 @@
+# Reflection: what works, what doesn't, what I'd do next
+
+Written for the project review ("Reflection and improvement" criteria).
+
+## The problem, in one paragraph
+
+Small hospitals and offices get phishing emails, fake invoices and "our bank
+details changed" messages every week, and they have no security team to check
+them. Staff need a quick yes/no with reasons; finance needs to know whether a
+new IBAN is real before paying; whoever handles security needs to see that
+twelve reports are really one campaign. FraudShield does those three jobs in
+one self-hosted app.
+
+## Why rules, a workflow, RAG and an agent, each where it is
+
+| Job | Approach | Why not something else |
+|---|---|---|
+| Is this domain a lookalike, does the IBAN match, did SPF fail? | Plain code | Facts must not depend on how persuasive the email is. An LLM can be talked out of a fact; a string comparison can't. |
+| Investigate a reported message | Fixed LangGraph workflow (5 checks in parallel → verdict → campaign) | The steps are always the same, so a fixed graph is faster, cheaper and testable. Letting a model choose the steps would add cost and risk with no gain. |
+| "What does our contract with Northstar say about payment terms?" | RAG over saved documents | The answer is in the documents; the model only has to find and quote it. |
+| "Which campaigns are active and what should we fix first?" | ReAct agent with 15 tools | The question decides which data is needed, and follow-ups depend on the first answer. This is where an agent earns its cost. |
+| Explain a verdict in plain words (second opinion) | One prompt, structured output | One input, one output, no tools needed. |
+
+The "How the agents work" page in the app draws both graphs from the code.
+
+## Problems I know about
+
+**AI quality is measured, but not yet on live answers.** Detection (rules) is
+measured on a held-out set: 52 of 56 scams caught, 0 of 40 false alarms. The
+Assistant's answers have an evaluation ready (`app/services/assistant_evaluation.py`:
+right tool, key facts, injection resistance, Ragas faithfulness), but it needs
+an API key and hasn't been run at the time of writing. The two numbers I'd
+watch most: faithfulness (does it invent things the tools didn't say?) and
+injection resistance.
+
+**The test data is synthetic and I wrote both the rules and the tests.** Even
+with a held-out set written first, my blind spots are in both. Real
+(anonymised) mail from one hospital would be the most valuable next test.
+
+**Prompt injection is reduced, not solved.** Message text is fenced and marked
+untrusted, facts come from code, and outside actions need a human to approve.
+A model can still be steered into a wrong *explanation*. That's why the AI
+second opinion can't change the verdict, and a disagreement is logged for an
+analyst instead of acted on.
+
+**Rules miss new tricks.** A plain message with one link from a brand-new
+domain and no urgent words still scores low. Zip files aren't opened. The
+attachment check is static, not a sandbox.
+
+**Single-tenant.** One organisation per install. Personal mode shares the bill
+list with the supplier documents. Hosting this for several customers would
+need tenant isolation first.
+
+**Screenshots go to the AI provider.** Reading text from a screenshot needs a
+vision model, so the image leaves the machine (after consent, with EXIF
+removed). QR codes are read locally. A local OCR model would remove this.
+
+**Integrations are tested with fakes.** Outlook, Gmail, Microsoft 365,
+Telegram and SSO need real tenants I don't have; their code paths are covered
+by tests with fake APIs only.
+
+**Edge cases handled:** empty or oversized uploads, non-images renamed as
+.png, an AI refusal (stop reason `refusal`), missing API keys (the app falls
+back to rules and local search), usage limits reached (checked before each
+call), a crashing check inside the investigation (the other checks still
+finish), and duplicate seeding of the sample data.
+
+## What I'd do next, in order
+
+1. **Run the Assistant evaluation with a real key** and fix the worst
+   question type it finds; add LangSmith traces of those runs to the docs.
+2. **Test on real mail.** One month of anonymised reported emails from a
+   partner organisation, labelled by their IT staff.
+3. **Learn from analyst verdicts.** When an analyst overrides a verdict, keep
+   it as a labelled example and show which rule was wrong. Today feedback
+   only adjusts the Assistant's prompt.
+4. **Local OCR** for screenshots, so nothing leaves the machine.
+5. **Tenant isolation** (row-level security in PostgreSQL) before offering it
+   as a hosted service.
+6. **Code:** `app/services/fraudshield.py` has grown too large; split it into
+   detection, campaigns and incidents. The Streamlit pages repeat some table
+   and card code that belongs in shared helpers.

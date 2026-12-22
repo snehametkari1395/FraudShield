@@ -98,13 +98,64 @@ shared sites like Google Docs or GitHub, where only the exact link counts.
 Update them with **Update feeds now** on Threat intel → Threat feeds. With the
 background worker (Redis + Celery) running, they update every 6 hours.
 
-## Not built yet
+## 6. Microsoft 365 mailbox scan (organisation)
 
-Telegram bot and outgoing webhook: shown as "Coming soon".
+Checks new inbox mail in staff mailboxes, read-only, and files each result
+under the person's department from Microsoft Entra ID.
+
+1. In the Entra admin centre: **App registrations → New registration**
+   ("FraudShield mail scan", single tenant, no redirect URI).
+2. **API permissions → Add → Microsoft Graph → Application permissions**:
+   `Mail.Read` and `User.Read.All`. Press **Grant admin consent**.
+3. **Certificates & secrets → New client secret**. Copy the value.
+4. In `.env`: `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET`, and
+   `M365_MAILBOXES` (comma-separated addresses; empty = every mailbox).
+5. Strongly recommended: limit the app to those mailboxes in Exchange too:
+   `New-ApplicationAccessPolicy -AppId <client id> -PolicyScopeGroupId
+   fraudshield-scan@yourhospital.example -AccessRight RestrictAccess`.
+6. Tell staff that incoming mail is checked for scams (works council / data
+   protection officer as your rules require).
+
+Run it with **Scan mailboxes now** on Integrations. With the background worker
+it runs every 30 minutes. FraudShield never sends, moves or deletes mail.
+
+## 7. Telegram bot
+
+1. In Telegram, message **@BotFather**, send `/newbot`, copy the token.
+2. In `.env`: `TELEGRAM_BOT_TOKEN=<token>`.
+3. Start it: `.venv\Scripts\python.exe -m app.telegram_bot`.
+4. Each person messages the bot once; it replies with their Telegram ID.
+   Add the IDs to `TELEGRAM_ALLOWED_USERS` (comma-separated), restart the bot.
+
+Staff then forward a suspicious message to the bot and get a plain answer.
+The report appears under "Reported via Telegram".
+
+## 8. Webhook
+
+Set `FRAUDSHIELD_WEBHOOK_URL` and `FRAUDSHIELD_WEBHOOK_SECRET`. FraudShield
+POSTs JSON for `report.flagged` (Malicious or Suspicious, never personal
+checks), `incident.created`, and `test` (button on Integrations). Events carry
+the verdict, score, scam type, department, sender domain and a shortened
+subject, never the email text or links.
+
+Check each call: `X-FraudShield-Signature` is `sha256=` + HMAC-SHA256 of
+`<X-FraudShield-Timestamp>.<body>` with your secret. Reject old timestamps.
+Failed calls are retried twice.
+
+## 9. Attachment check
+
+Built in; nothing to set up. Attachments in uploaded `.eml` files are read
+without opening or running them: Office macros, templates loaded from the
+internet, PDF scripts and launch commands, zips containing programs or locked
+with a password, HTML login pages and programs named like documents. It is a
+static check, not a sandbox.
 
 ## What hasn't been tested live
 
-The Outlook add-in, the Gmail add-on, Gmail scanning and Google/Microsoft
-sign-in were tested with automated tests and fakes, not against real
-Microsoft or Google accounts, because that needs your own accounts and keys.
-OpenPhish was downloaded for real.
+The Outlook add-in, Gmail add-on, Gmail scan, Microsoft 365 scan, Telegram bot
+and Google/Microsoft sign-in were tested with automated tests and fakes, not
+against real Microsoft, Google or Telegram accounts, because that needs your
+own accounts and keys. The Outlook panel was also run for real in a browser
+against a local server with a pretend Outlook, and the webhook was received
+and its signature checked by a local test receiver. OpenPhish was downloaded
+for real.

@@ -16,19 +16,12 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, Response
 
 from app.config import FRAUDSHIELD_PUBLIC_URL, _env
-from app.services.threat_classifier import THREAT_TYPES
+from app.services.plain_answer import plain_answer
 
 router = APIRouter()
 ADDIN_DIR = Path(__file__).resolve().parents[2] / "integrations" / "outlook_addin"
 MAX_FIELD = {"subject": 500, "sender": 320, "reply_to": 320, "body": 100_000, "raw_headers": 50_000,
              "reporter": 255, "department": 100}
-ANSWERS = {
-    "Malicious": ("Don't click anything", "This is a scam. Delete it; the security team has been told."),
-    "Suspicious": ("Be careful", "This looks like a scam. Don't click links or open attachments."),
-    "Needs review": ("Not sure yet", "Something about it is unusual. The security team will take a look."),
-    "No threats found": ("Looks safe", "We found nothing wrong. Thanks for checking."),
-    "Phishing test": ("Well spotted!", "This was a practice test from IT."),
-}
 # Outlook on the web and desktop show the task pane in a frame from these sites.
 OFFICE_FRAME_ANCESTORS = (
     "https://*.office.com https://*.office365.com https://*.outlook.com https://outlook.live.com "
@@ -62,21 +55,7 @@ def addin_report(report: dict):
         body=fields["body"],
         raw_headers=fields["raw_headers"],
     )
-    headline, message = ANSWERS.get(record.verdict, ("Checked", ""))
-    category = THREAT_TYPES.get(record.threat_category or "", {})
-    signs = [item["title"] for item in sorted(record.indicators or [], key=lambda i: -int(i.get("points", 0)))[:3]
-             if int(item.get("points", 0)) > 0]
-    return {
-        "report_id": record.id,
-        "verdict": record.verdict,
-        "score": record.score,
-        "headline": headline,
-        "message": message,
-        "scam_type": category.get("label", "") if record.verdict in {"Malicious", "Suspicious"} else "",
-        "advice": category.get("advice", "") if record.verdict in {"Malicious", "Suspicious"} else "",
-        "warning_signs": signs,
-        "in_campaign": bool(record.campaign_id),
-    }
+    return plain_answer(record)
 
 
 def _taskpane_file(name: str, media_type: str) -> FileResponse:

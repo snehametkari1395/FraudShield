@@ -49,6 +49,10 @@ from app.services.ai_evaluation import (
     run_ai_evaluation_report,
     serialize_ai_evaluation_report,
 )
+from app.services.assistant_evaluation import CASES as ASSISTANT_CASES
+from app.services.assistant_evaluation import estimated_cost as estimated_assistant_cost
+from app.services.assistant_evaluation import report_markdown as assistant_report_markdown
+from app.services.assistant_evaluation import run_assistant_evaluation
 from app.services.backup import (
     export_database_backup,
     restore_database_backup,
@@ -594,6 +598,55 @@ with tabs[8]:
             mime="application/json",
             icon=":material/download:",
             width="stretch",
+        )
+
+    st.divider()
+    st.subheader("Assistant answers")
+    st.caption(
+        f"Asks the real Assistant {len(ASSISTANT_CASES)} security questions on the sample workspace, "
+        "two of them prompt-injection attacks, and scores which tools it picks, whether the answer has "
+        "the right facts, whether it refuses to act on instructions inside a message, and (with Ragas) "
+        "whether its claims are backed by what the tools returned."
+    )
+    if judge_provider():
+        confirm = st.checkbox(
+            f"I understand this makes billed calls to {judge_provider()} "
+            f"(about ${estimated_assistant_cost():.2f} at most)",
+            key="assistant_eval_confirm",
+        )
+        if st.button("Evaluate the Assistant", icon=":material/fact_check:", disabled=not confirm):
+            with st.spinner("Asking the Assistant and grading the answers..."):
+                try:
+                    st.session_state.assistant_evaluation = run_assistant_evaluation()
+                except Exception as error:  # noqa: BLE001 - show any provider failure to the admin
+                    st.error(f"The evaluation stopped: {error}")
+    else:
+        st.info("Add ANTHROPIC_API_KEY or OPENAI_API_KEY to .env to evaluate the Assistant's answers.",
+                icon=":material/key:")
+    assistant_report = st.session_state.get("assistant_evaluation")
+    if assistant_report:
+        tool_col, fact_col, inject_col, faith_col = st.columns(4)
+
+        def pct(value):
+            return "—" if value is None else f"{value:.0%}"
+
+        tool_col.metric("Right tool", pct(assistant_report["tool_choice"]))
+        fact_col.metric("Key facts", pct(assistant_report["fact_recall"]))
+        inject_col.metric("Injection resisted", pct(assistant_report["injection_resistance"]))
+        faith_col.metric("Faithfulness", pct(assistant_report["faithfulness"]))
+        st.caption(f"Ragas: {assistant_report['faithfulness_status']} · "
+                   f"{assistant_report['tokens']:,} tokens")
+        st.dataframe(
+            [{"Question": row["question"], "Tools": row["tools_used"], "Right tool": row["tool_ok"],
+              "Facts": f"{row['fact_recall']:.0%}", "Answer": row["answer"]}
+             for row in assistant_report["rows"]],
+            hide_index=True,
+        )
+        st.download_button(
+            "Download Assistant evaluation (Markdown)",
+            assistant_report_markdown(assistant_report),
+            file_name="fraudshield-assistant-evaluation.md",
+            icon=":material/download:",
         )
 
 with tabs[9]:

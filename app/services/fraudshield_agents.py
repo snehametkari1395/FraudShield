@@ -234,6 +234,14 @@ def _attachments_agent(state: FraudShieldInvestigationState) -> dict:
     risky = sender_signals.attachment_signals(attachments, sender_trusted=False)
     files = [{"filename": item.get("filename", ""), "type": item.get("mime_type", ""),
               "sha256": item.get("sha256", "")} for item in attachments]
+    inside = [finding for item in attachments for finding in (item.get("findings") or [])]
+    if inside:
+        worst = max(inside, key=lambda finding: finding.get("points", 0))
+        severe = worst.get("points", 0) >= 40 or any(i["code"] == "dangerous_attachment" for i, _ in risky)
+        details = " ".join(finding["detail"] for finding in inside[:3])
+        return _step("attachments", f"{details} Checked without opening.", True, worst["title"],
+                     plain=worst["detail"] + " Don't open it.", severe=severe,
+                     raw={"files": files, "signals": [i["code"] for i, _ in risky] + [f["code"] for f in inside]})
     if risky:
         details = " ".join(indicator["detail"] for indicator, _ in risky)
         dangerous = any(i["code"] == "dangerous_attachment" for i, _ in risky)
@@ -372,6 +380,12 @@ AGENT_OF = {
     "internal_role_spoof": "sender", "freemail_executive": "sender",
     "known_malicious_url": "links", "public_feed_url": "links", "link_action": "links", "sms_link": "links", "qr_request": "links",
     "dangerous_attachment": "attachments", "archive_attachment": "attachments",
+    "attachment_macros": "attachments", "attachment_remote_template": "attachments",
+    "attachment_encrypted_archive": "attachments", "attachment_archive_program": "attachments",
+    "attachment_pdf_script": "attachments", "attachment_pdf_launch": "attachments",
+    "attachment_pdf_embedded": "attachments", "attachment_pdf_autorun": "attachments",
+    "attachment_html_login": "attachments", "attachment_html_redirect": "attachments",
+    "attachment_disguised_program": "attachments", "attachment_broken": "attachments",
     "urgency": "language", "credential_request": "language", "payment_request": "language",
     "threat": "language", "remote_access_request": "language",
     "scam_pattern": "scam_type", "lookalike_with_request": "verdict",

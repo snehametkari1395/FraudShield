@@ -52,6 +52,21 @@ human approval for actions; audit log of who did what; IBANs masked and
 links defanged; keys only in `.env`; developer settings kept apart from staff
 screens.
 
+## Where reports come from
+- Paste, upload an `.eml`, or the "Report scam" button in Outlook and Gmail.
+- Microsoft 365 mailbox scan (organisation, read-only) and "Scan my Gmail"
+  (personal mode, read-only).
+- A Telegram bot that answers forwarded messages (allow-listed staff only).
+- Every source uses the same checks, so the answers are consistent.
+
+## Other connections
+- Sign in with Google or Microsoft; an Admin links each work email.
+- Public threat feeds (OpenPhish, URLhaus with a key) mark known scam links.
+- A signed webhook sends flagged reports and incidents to the hospital's own
+  systems, without email text.
+- Attachments are checked without opening them (macros, PDF scripts, zips
+  with programs, HTML login pages, disguised programs). Not a sandbox.
+
 ## Knowledge base
 Response playbooks, threat indicators (bad domains, IBANs, senders), known
 supplier bank details, past reports and campaigns, and uploaded documents.
@@ -64,9 +79,13 @@ Held-out test sets, written before tuning: scams caught 52/56, false alarms
 - All test data is synthetic; no real hospital mail yet.
 - The live AI assistant has not been run with a working API key, so answers
   graded by AI aren't measured yet.
-- Only 3 playbooks; the integrations (Gmail, Telegram) are still "Coming soon".
+- Only 3 playbooks.
+- Outlook, Gmail, Microsoft 365, Telegram and sign-in were tested with fakes,
+  not real accounts. The Outlook panel and webhook were run locally with a
+  pretend Outlook.
+- The attachment check is static, not a sandbox.
 
 ## What I'd improve next
 Test with real anonymised mail; run the AI-graded evaluation; add more
-playbooks and use embedding search for them; build the Outlook add-in so staff
-can report with one click.
+playbooks and use embedding search for them; try the integrations with real
+accounts; add Google Workspace organisation scanning.

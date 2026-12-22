@@ -1,9 +1,9 @@
-"""Connections: report buttons in Outlook and Gmail, Gmail scanning, sign-in, threat feeds."""
+"""Connections: report buttons, mailbox scanning, sign-in, threat feeds, Telegram and the webhook."""
 
 import streamlit as st
 
 from app.config import FRAUDSHIELD_PUBLIC_URL, _env
-from app.services import gmail_scan
+from app.services import gmail_scan, m365_scan, telegram_bot, webhooks
 from app.services.production_adapters import adapter_statuses
 from app.services.threat_feeds import feed_status
 from app.ui.sso import sso_providers
@@ -48,10 +48,20 @@ with st.container(horizontal=True):
     card(":material/dataset:", "Public threat feeds", "Known scam links from OpenPhish (and URLhaus with a key).",
          bool(feeds), f"{sum(f['entries'] for f in feeds.values())} links loaded" if feeds else "Not loaded",
          "press 'Update feeds now' on Threat intel")
-    with st.container(border=True, width="stretch", height="stretch"):
-        st.markdown(":material/send: **Telegram bot** and :material/webhook: **Webhook**")
-        st.caption("Forward a message to a bot; push new verdicts to your own systems.")
-        st.badge("Coming soon", color="violet")
+
+telegram_users = len(telegram_bot.allowed_users())
+with st.container(horizontal=True):
+    card(":material/domain:", "Microsoft 365 mailbox scan",
+         "Checks new mail in staff inboxes, read-only, filed under each person's department.",
+         m365_scan.is_configured(), "Ready" if m365_scan.is_configured() else "Needs setup",
+         "register an app with Mail.Read and User.Read.All, then add M365_* to .env")
+    card(":material/send:", "Telegram bot", "Staff forward a suspicious message to the bot and get an answer.",
+         telegram_bot.is_configured() and telegram_users > 0,
+         f"Ready for {telegram_users} people" if telegram_bot.is_configured() and telegram_users else "Needs setup",
+         "add TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_USERS, then run python -m app.telegram_bot")
+    card(":material/webhook:", "Webhook", "Sends flagged reports and new incidents to your own systems.",
+         webhooks.is_configured(), "Ready" if webhooks.is_configured() else "Needs setup",
+         "add FRAUDSHIELD_WEBHOOK_URL (and FRAUDSHIELD_WEBHOOK_SECRET)")
 
 if key_set and https:
     st.link_button("Download the Outlook add-in manifest", f"{FRAUDSHIELD_PUBLIC_URL}/addin/outlook/manifest.xml",
@@ -65,3 +75,35 @@ st.dataframe(
     [{"Adapter": item.name, "Mode": item.mode, "Needs": item.detail} for item in adapter_statuses()],
     hide_index=True,
 )
+
+
+if m365_scan.is_configured():
+    st.subheader("Microsoft 365 mailboxes", anchor=False)
+    st.caption("Runs every 30 minutes when the background worker is on. You can also run it now.")
+    if st.button("Scan mailboxes now", icon=":material/search:"):
+        with st.spinner("Checking new mail..."):
+            try:
+                st.session_state.m365_results = m365_scan.scan_mailboxes(hours=24)
+            except Exception as error:  # show a short reason, never the secret
+                st.session_state.m365_results = {"error": str(error)[:200] if isinstance(error, RuntimeError)
+                                                 else error.__class__.__name__}
+    result = st.session_state.get("m365_results")
+    if result and "error" in result:
+        st.error(f"The scan didn't run: {result['error']}")
+    elif result:
+        st.success(f"Checked {result['checked']} new messages in {result['mailboxes']} mailboxes; "
+                   f"{len(result['flagged'])} flagged.")
+        if result["flagged"]:
+            st.dataframe(result["flagged"], hide_index=True)
+        if result["errors"]:
+            st.warning("Some mailboxes couldn't be read: " + "; ".join(result["errors"][:5]))
+
+if webhooks.is_configured():
+    st.subheader("Webhook", anchor=False)
+    st.caption("Each call is signed (X-FraudShield-Signature) so your system can check it came from here.")
+    if st.button("Send a test event", icon=":material/send:"):
+        webhooks.send("test", {"message": "Hello from FraudShield"}, wait=True)
+    if webhooks.RECENT:
+        st.dataframe([{"When": item["time"].astimezone().strftime("%H:%M:%S"), "Event": item["type"],
+                       "Delivered": "Yes" if item["ok"] else "No", "Answer": item["detail"]}
+                      for item in webhooks.RECENT], hide_index=True)
