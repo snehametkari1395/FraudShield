@@ -4,6 +4,7 @@ import re
 from difflib import SequenceMatcher
 from email import policy
 from email.parser import BytesParser
+from html.parser import HTMLParser
 from datetime import date, datetime, timedelta, timezone
 from typing import Iterable
 from urllib.parse import urlparse
@@ -51,6 +52,53 @@ def _text_from_message(raw: bytes) -> tuple[str, str, str]:
     return subject, sender, reply_to
 
 
+class _HtmlText(HTMLParser):
+    """Visible text and link targets of an HTML email (scripts and styles skipped)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.links: list[str] = []
+        self._skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style", "head", "title"}:
+            self._skip += 1
+        elif tag in {"br", "p", "div", "tr", "li", "h1", "h2", "h3", "table"}:
+            self.parts.append("\n")
+        if tag == "a":
+            href = dict(attrs).get("href") or ""
+            if href.casefold().startswith(("http://", "https://")):
+                self.links.append(href.strip())
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style", "head", "title"} and self._skip:
+            self._skip -= 1
+
+    def handle_data(self, data):
+        if not self._skip:
+            self.parts.append(data)
+
+
+def html_to_text(html: str) -> tuple[str, list[str]]:
+    reader = _HtmlText()
+    try:
+        reader.feed(html[:2_000_000])
+        reader.close()
+    except Exception:  # noqa: BLE001 - broken HTML still gives whatever was read
+        pass
+    text = re.sub(r"[ \t\r\f\v]+", " ", "".join(reader.parts))
+    text = re.sub(r"\n\s*\n+", "\n", text).strip()
+    return text, list(dict.fromkeys(reader.links))
+
+
+def _decode(part, payload: bytes) -> str:
+    try:
+        return payload.decode(part.get_content_charset() or "utf-8", "replace")
+    except (LookupError, UnicodeDecodeError):
+        return payload.decode("utf-8", "replace")
+
+
 def parse_eml(raw: bytes) -> dict:
     message = BytesParser(policy=policy.default).parsebytes(raw)
     subject = str(message.get("subject", "") or "")
@@ -60,6 +108,7 @@ def parse_eml(raw: bytes) -> dict:
     auth_results = str(message.get("authentication-results", "") or "")
 
     body = ""
+    html_text, html_links = "", []
     attachments: list[dict[str, str]] = []
     for part in message.walk():
         content_type = part.get_content_type()
@@ -79,10 +128,20 @@ def parse_eml(raw: bytes) -> dict:
                 }
             )
         elif content_type == "text/plain" and payload:
-            try:
-                body += payload.decode(part.get_content_charset() or "utf-8", "replace") + "\n"
-            except (LookupError, UnicodeDecodeError):
-                body += str(payload)
+            body += _decode(part, payload) + "\n"
+        elif content_type == "text/html" and payload:
+            text, links = html_to_text(_decode(part, payload))
+            html_text += text + "\n"
+            html_links += links
+    # Many emails (most phishing) have only an HTML version: read its text then.
+    if not body.strip():
+        body = html_text
+    # The real link targets behind clickable text, so the link checks see where links really go.
+    hidden = [link for link in dict.fromkeys(html_links) if link not in body][:20]
+    if hidden:
+        body = body.rstrip() + "\nLinks: " + " ".join(hidden) + "\n"
+    list_lines = [f"{name}: {message.get(name)}" for name in ("List-Id", "List-Post", "List-Unsubscribe")
+                  if message.get(name)]
     return {
         "subject": subject,
         "sender": sender,
@@ -90,9 +149,24 @@ def parse_eml(raw: bytes) -> dict:
         "return_path": return_path,
         "authentication_results": auth_results,
         "headers": str(message.items()),
+        # Mailing-list headers, passed on so list mail isn't mistaken for a reply-to trick.
+        "list_headers": "\n".join(list_lines),
         "body": body,
         "attachments": attachments,
     }
+
+
+# Characters you can't see, used to split words so filters miss them ("Acc\u00adount").
+INVISIBLE_CHARS = re.compile("[\u00ad\u034f\u200b-\u200f\u2060-\u2064\ufeff]")
+
+
+def eml_headers(parsed: dict) -> str:
+    """The header lines the checks use, from a parse_eml result."""
+    return "\n".join(filter(None, [
+        parsed.get("authentication_results") and f"Authentication-Results: {parsed['authentication_results']}",
+        parsed.get("return_path") and f"Return-Path: {parsed['return_path']}",
+        parsed.get("list_headers") or "",
+    ]))
 
 
 def defang_url(url: str) -> str:
@@ -215,9 +289,20 @@ def analyze_security_report(
     raw_headers: str = "",
     eml_attachment_data: list[dict[str, str]] | None = None,
 ) -> SecurityReportRecord:
-    compact = re.sub(r"\s+", " ", body).casefold()
+    hidden_characters = len(INVISIBLE_CHARS.findall(f"{subject} {body}"))
+    # The wording checks read the subject too: that's where many scams put the hook.
+    compact = re.sub(r"\s+", " ", INVISIBLE_CHARS.sub("", f"{subject}\n{body}")).casefold()
     indicators: list[dict[str, str]] = []
     score = 0
+    if hidden_characters >= 3:
+        score += 20
+        indicators.append({
+            "points": 20,
+            "code": "hidden_characters",
+            "title": "Hidden characters inside words",
+            "detail": f"{hidden_characters} invisible characters split words up, a trick to get past spam filters.",
+            "severity": "high",
+        })
 
     auth_text = raw_headers.casefold()
     spf = "pass" if re.search(r"\bspf=(pass|ok)\b", auth_text) else None
@@ -255,7 +340,10 @@ def analyze_security_report(
     reply_address = extract_sender_address(reply_to)
     sender_domain = extract_domain(sender_address)
     reply_domain = extract_domain(reply_address)
-    if reply_address and reply_domain != sender_domain:
+    # Mailing lists set Reply-To to the list's own posting address: that's not a trick.
+    list_post = re.search(r"list-post:\s*<?mailto:([^>\s,]+)", raw_headers or "", re.I)
+    replies_to_list = bool(list_post and reply_address == list_post.group(1).strip().casefold())
+    if reply_address and reply_domain != sender_domain and not replies_to_list:
         score += 20
         indicators.append({
             "points": 20,
@@ -283,6 +371,20 @@ def analyze_security_report(
                              "überweisen", "überweisung", "bankverbindung", "bankdaten", "kartendaten",
                              "kontodaten", "gutschein", "zahlen sie", "bezahlen sie", "zollgebühr",
                              "nachgebühr", "einfuhrgebühr", "bearbeitungsgebühr", "versandkosten"), 15),
+        ("mailbox_warning", ("mailbox is full", "mailbox full", "mailbox quota", "email quota", "storage quota",
+                             "quota reached", "quota exceeded", "storage is full", "storage full", "pending messages",
+                             "pending emails", "pending incoming", "unreceived", "undelivered messages",
+                             "messages on hold", "held messages", "will be deleted", "will be blocked",
+                             "will be deactivated", "will be terminated", "will be disabled", "will be suspended",
+                             "has been blacklisted", "been blacklisted", "scheduled for deletion",
+                             "sign-in detected", "unusual sign-in", "strange sign-in", "verify your account",
+                             "confirm your account", "validate your account", "revalidate", "re-validate",
+                             "password expires", "password will expire", "password expiry", "upgrade now",
+                             "deactivation request", "account deactivation",
+                             # German
+                             "postfach ist voll", "speicherplatz", "postfach wird", "konto wird gesperrt",
+                             "konto wird deaktiviert", "wird gelöscht", "bestätigen sie ihr konto",
+                             "passwort läuft ab"), 20),
         ("threat", ("account suspended", "legal action", "arrest", "police", "will be published",
                     "decryption key", "do not contact the police",
                     # German
@@ -366,11 +468,17 @@ def analyze_security_report(
         and spf == dkim == dmarc == "pass"
         and not (reply_address and reply_domain != sender_domain)
     )
-    if sender_trusted:
-        # Normal mail from our own or known senders often mentions passwords or invoices.
+    # A genuine mailing list: both list headers and no failed sender check. Real phishing rarely has both
+    # (1 in 419 in our practice sample). Only wording-based points are halved; sender checks,
+    # attachments and known bad links still count in full, so faking the headers doesn't hide those.
+    failed_checks = {item["code"] for item in indicators} & {"spf_failed", "dkim_failed", "dmarc_failed"}
+    genuine_list = bool(re.search(r"list-id:", auth_text) and list_post) and not failed_checks
+    relaxed = sender_trusted or genuine_list
+    if relaxed:
+        # Normal mail from our own or known senders, and list discussions, often mention passwords or invoices.
         language_points //= 2
         for indicator in indicators:
-            if indicator["code"] in {"urgency", "credential_request", "payment_request", "threat"}:
+            if indicator["code"] in {"urgency", "credential_request", "payment_request", "threat", "mailbox_warning"}:
                 indicator["points"] //= 2
     score += language_points
     for indicator, points in sender_signals.context_signals(
@@ -384,6 +492,8 @@ def analyze_security_report(
         org_domains={sender_signals.base_domain(domain) for domain in own_domains},
         sender_trusted=sender_trusted,
     ):
+        if genuine_list and indicator["code"] == "link_action":
+            points //= 2  # list mail is full of "click here" links to project sites
         score += points
         indicator["points"] = points
         indicators.append(indicator)
@@ -447,7 +557,7 @@ def analyze_security_report(
 
     mitre = []
     if any(
-        indicator["code"] in {"urgency", "credential_request", "payment_request", "threat"}
+        indicator["code"] in {"urgency", "credential_request", "payment_request", "threat", "mailbox_warning"}
         for indicator in indicators
     ):
         mitre.append("T1566 - Phishing")
@@ -462,7 +572,7 @@ def analyze_security_report(
     threat = classify_threat(subject, body, sender, codes)
     if threat["key"] != "unclassified" and threat["confidence"] in {"high", "medium"}:
         pattern_points = 30 if threat["confidence"] == "high" else 15
-        pattern_points = pattern_points // 2 if sender_trusted else pattern_points
+        pattern_points = pattern_points // 2 if relaxed else pattern_points
         score += pattern_points
         indicators.append({
             "points": pattern_points,

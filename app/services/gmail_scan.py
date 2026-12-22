@@ -116,7 +116,7 @@ def _remember(username: str, ids: list[str]) -> None:
 def scan_inbox(username: str, display_name: str, days: int = 7, limit: int = 20, service=None) -> list[dict]:
     """Check inbox messages from the last `days` days that weren't checked before."""
     from app.services.family_guardian import PERSONAL_DEPARTMENT
-    from app.services.fraudshield import analyze_security_report, parse_eml
+    from app.services.fraudshield import analyze_security_report, eml_headers, parse_eml
 
     service = service or _service(username)
     limit = max(1, min(limit, MAX_SCAN))
@@ -131,10 +131,7 @@ def scan_inbox(username: str, display_name: str, days: int = 7, limit: int = 20,
             continue
         raw = service.users().messages().get(userId="me", id=message_id, format="raw").execute()
         parsed = parse_eml(base64.urlsafe_b64decode(raw["raw"].encode("ascii")))
-        headers = "\n".join(filter(None, [
-            parsed["authentication_results"] and f"Authentication-Results: {parsed['authentication_results']}",
-            parsed["return_path"] and f"Return-Path: {parsed['return_path']}",
-        ]))
+        headers = eml_headers(parsed)
         report = analyze_security_report(
             reporter_name=display_name,
             department=PERSONAL_DEPARTMENT,

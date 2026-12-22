@@ -54,13 +54,10 @@ def load_tar(path: str) -> list[bytes]:
 
 
 def _analyse(raw: bytes):
-    from app.services.fraudshield import analyze_security_report, parse_eml
+    from app.services.fraudshield import analyze_security_report, eml_headers, parse_eml
 
     parsed = parse_eml(raw)
-    headers = "\n".join(filter(None, [
-        parsed["authentication_results"] and f"Authentication-Results: {parsed['authentication_results']}",
-        parsed["return_path"] and f"Return-Path: {parsed['return_path']}",
-    ]))
+    headers = eml_headers(parsed)
     # The same fields a mailbox scan or an uploaded .eml passes in.
     return analyze_security_report(
         reporter_name="Public corpus test", department="Test", report_type="Email",

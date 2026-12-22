@@ -72,11 +72,12 @@ finish), and duplicate seeding of the sample data.
    new questions. It now has 50 questions. Next: a faithfulness judge that ignores
    statements about what the Assistant itself did or didn't do, and questions
    written by someone other than the developer.
-2. **Improve detection on real mail.** On public real emails it catches only
-   52% of phishing with 13% false alarms. Tune on another year of the public
-   corpus (keeping the 2024 sample for re-testing): recognise mailing lists,
-   and add signs for short or image-only phishing. Then test on one month of
-   anonymised hospital mail from a partner, labelled by their IT staff.
+2. **Keep improving detection on real mail.** Testing on public real emails
+   found a real bug (HTML emails were read as empty); fixing it and adding
+   rules raised real-mail detection from 52% to 75% and cut false alarms from
+   13% to 7%. Practice data reached 94%, so the rules partly over-fit. Next:
+   a larger, newer practice set, signs for image-only phishing, then one month
+   of anonymised hospital mail from a partner, labelled by their IT staff.
 3. **Learn from analyst verdicts.** When an analyst overrides a verdict, keep
    it as a labelled example and show which rule was wrong. Today feedback
    only adjusts the Assistant's prompt.

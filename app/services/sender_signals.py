@@ -89,6 +89,7 @@ BARE_DOMAIN = re.compile(
 ACTION_WORDS = re.compile(
     r"\b(sign in|log in|login|view|listen|activate|unlock|verify|confirm|join|download|"
     r"pay|update|renew|register|claim|track|arrange|reset|install|"
+    r"click|tap|validate|re-validate|revalidate|retrieve|release|restore|recover|rectify|upgrade|"
     # German
     r"anmelden|einloggen|bestätigen|bestaetigen|verifizieren|bezahlen|zahlen|aktualisieren|"
     r"entsperren|freischalten|bewerben|anhören|anhoeren|abrufen|herunterladen|registrieren|"
@@ -129,6 +130,22 @@ def _signal(code: str, title: str, detail: str, points: int, kind: str = "") -> 
 
 def is_trusted(domain: str, trusted: set[str]) -> bool:
     return bool(domain) and base_domain(domain) in trusted
+
+
+# Where phishing pages are usually hosted: free, anonymous file hosting and link shorteners that hide
+# the real destination. Legitimate organisations rarely send staff to these.
+RISKY_HOSTS = (
+    "ipfs.io", "ipfs.dweb.link", "ipfs.cf-ipfs.com", "cloudflare-ipfs.com", "r2.dev", "workers.dev",
+    "pages.dev", "web.app", "firebaseapp.com", "firebasestorage.googleapis.com", "glitch.me", "repl.co",
+    "000webhostapp.com", "weebly.com", "wixsite.com", "square.site", "godaddysites.com", "blogspot.com",
+    "bit.ly", "cutt.ly", "rb.gy", "tinyurl.com", "is.gd", "t.ly", "shorturl.at", "rebrand.ly", "ow.ly",
+    "s.id", "qrco.de", "tiny.cc", "linktr.ee",
+)
+
+
+def risky_host(host: str) -> bool:
+    host = host.casefold().split(":", 1)[0]
+    return any(host == item or host.endswith("." + item) or (".ipfs." in host) for item in RISKY_HOSTS)
 
 
 def context_signals(
@@ -183,6 +200,13 @@ def context_signals(
         ))
 
     if not sender_trusted:
+        risky = [host for host in untrusted_hosts if risky_host(host)]
+        if risky:
+            found.append(_signal(
+                "risky_link_host", "Link to free hosting or a link shortener",
+                f"A link goes to {risky[0]}, a free hosting site or shortener that hides the real destination. "
+                "Scam pages are often put there.", 15,
+            ))
         if channel.casefold() == "sms" and untrusted_hosts:
             found.append(_signal(
                 "sms_link", "Link in a text message",

@@ -121,7 +121,7 @@ def _remember(keys: list[str]) -> None:
 
 def scan_mailboxes(hours: int = 24, per_mailbox: int = 20, client: GraphClient | None = None) -> dict:
     """Check inbox mail from the last `hours` hours that wasn't checked before."""
-    from app.services.fraudshield import analyze_security_report, parse_eml
+    from app.services.fraudshield import analyze_security_report, eml_headers, parse_eml
 
     if client is None:
         if not is_configured():
@@ -143,10 +143,7 @@ def scan_mailboxes(hours: int = 24, per_mailbox: int = 20, client: GraphClient |
                 if key in seen:
                     continue
                 parsed = parse_eml(client.get_bytes(f"/users/{person['id']}/messages/{item['id']}/$value"))
-                headers = "\n".join(filter(None, [
-                    parsed["authentication_results"] and f"Authentication-Results: {parsed['authentication_results']}",
-                    parsed["return_path"] and f"Return-Path: {parsed['return_path']}",
-                ]))
+                headers = eml_headers(parsed)
                 report = analyze_security_report(
                     reporter_name=person["name"], department=person["department"], report_type=REPORT_TYPE,
                     subject=parsed["subject"], sender=parsed["sender"], reply_to=parsed["reply_to"],

@@ -80,8 +80,10 @@ found two gaps, which were fixed and checked on the next sets.
 
 ## Known problems, honestly
 - Our own test set is synthetic. On 500 real public emails (Nazario
-  phishing corpus, SpamAssassin normal mail) detection drops to 52% caught
-  with 13% false alarms. No real hospital mail yet.
+  phishing corpus, SpamAssassin normal mail) detection is lower: first 52%
+  caught with 13% false alarms; after fixing a bug (HTML emails were read as
+  empty) and adding rules tuned on a separate sample, 75% caught with 7%
+  false alarms. No real hospital mail yet.
 - The Assistant's faithfulness is about 60-66%: the judge also counts honest
   lines like "I did not send the email" as unsupported. 50 questions so far.
 - Only 7 playbooks; playbook search picks the right one first 21/24.

@@ -378,7 +378,7 @@ AGENT_OF = {
     "spf_failed": "sender", "dkim_failed": "sender", "dmarc_failed": "sender",
     "reply_to_mismatch": "sender", "brand_impersonation": "sender",
     "internal_role_spoof": "sender", "freemail_executive": "sender",
-    "known_malicious_url": "links", "public_feed_url": "links", "link_action": "links", "sms_link": "links", "qr_request": "links",
+    "known_malicious_url": "links", "public_feed_url": "links", "link_action": "links", "risky_link_host": "links", "sms_link": "links", "qr_request": "links",
     "dangerous_attachment": "attachments", "archive_attachment": "attachments",
     "attachment_macros": "attachments", "attachment_remote_template": "attachments",
     "attachment_encrypted_archive": "attachments", "attachment_archive_program": "attachments",
@@ -387,7 +387,7 @@ AGENT_OF = {
     "attachment_html_login": "attachments", "attachment_html_redirect": "attachments",
     "attachment_disguised_program": "attachments", "attachment_broken": "attachments",
     "attachment_known_malware": "attachments", "attachment_flagged_by_some": "attachments",
-    "urgency": "language", "credential_request": "language", "payment_request": "language",
+    "urgency": "language", "mailbox_warning": "language", "hidden_characters": "language", "credential_request": "language", "payment_request": "language",
     "threat": "language", "remote_access_request": "language",
     "scam_pattern": "scam_type", "lookalike_with_request": "verdict",
 }

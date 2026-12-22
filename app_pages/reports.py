@@ -161,7 +161,8 @@ with tabs[0]:
                     "subject": parsed["subject"],
                     "sender": parsed["sender"],
                     "reply_to": parsed["reply_to"],
-                    "raw_headers": "\n".join([parsed["authentication_results"], parsed["headers"], parsed["return_path"]]),
+                    "raw_headers": "\n".join([parsed["authentication_results"], parsed["headers"], parsed["return_path"],
+                                               parsed["list_headers"]]),
                     "body": parsed["body"],
                 }
                 attachments = parsed["attachments"]

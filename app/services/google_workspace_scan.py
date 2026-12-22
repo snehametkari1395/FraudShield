@@ -128,7 +128,7 @@ def _remember(keys: list[str]) -> None:
 
 def scan_mailboxes(days: int = 1, per_mailbox: int = 20, client=None) -> dict:
     """Check inbox mail from the last `days` days that wasn't checked before."""
-    from app.services.fraudshield import analyze_security_report, parse_eml
+    from app.services.fraudshield import analyze_security_report, eml_headers, parse_eml
 
     if client is None:
         if not is_configured():
@@ -147,10 +147,7 @@ def scan_mailboxes(days: int = 1, per_mailbox: int = 20, client=None) -> dict:
                 if key in seen:
                     continue
                 parsed = parse_eml(client.raw_message(person["mail"], message_id))
-                headers = "\n".join(filter(None, [
-                    parsed["authentication_results"] and f"Authentication-Results: {parsed['authentication_results']}",
-                    parsed["return_path"] and f"Return-Path: {parsed['return_path']}",
-                ]))
+                headers = eml_headers(parsed)
                 report = analyze_security_report(
                     reporter_name=person["name"], department=person["department"], report_type=REPORT_TYPE,
                     subject=parsed["subject"], sender=parsed["sender"], reply_to=parsed["reply_to"],

@@ -305,10 +305,10 @@ of a fact. Every response action needs analyst approval.
   96 messages) it catches 52 of 56 scams (93%) with no false alarms (0 of 40).
   It still misses a plain message with just a link from a new domain and a
   "staff survey reward" link. Verified mail from a hacked internal or supplier
-  account is scored more leniently. **On 500 real public emails it does much
-  worse: 52% of phishing caught, 13% false alarms** (docs/EVALUATION.md §1b),
-  mostly because real phishing often has no warning sign the rules know, and
-  mailing lists look suspicious to them.
+  account is scored more leniently. **On 500 real public emails it does worse:
+  75% of phishing caught, 7% false alarms** (docs/EVALUATION.md §1b; it was
+  52% and 13% before fixing HTML reading and adding rules tuned on a separate
+  sample).
 - Risk scores are triage signals for a human analyst, not final verdicts.
 
 ## Quick start on Windows
