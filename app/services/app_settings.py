@@ -21,6 +21,7 @@ DEFAULTS: dict[str, Any] = {
     "default_price_per_million": [5.0, 25.0],  # input, output; for models without a known price
     "family_guardians": {},         # username -> trusted contact for personal mode
     "notifications_seen": {},       # username -> notification keys already read
+    "saved_searches": {},           # username -> threat log searches they saved
 }
 
 

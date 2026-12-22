@@ -118,8 +118,8 @@ with trend_column, st.container(border=True, height="stretch"):
             "xAxis": {"type": "category", "axisLabel": {"color": HEX["gray"]}},
             "yAxis": {"type": "value", "minInterval": 1, "splitLine": {"lineStyle": {"color": HEX["grid"]}}, "axisLabel": {"color": HEX["gray"]}},
             "series": [
-                {"type": "line", "name": "Malicious", "encode": {"x": "day", "y": "Malicious"}, "smooth": True, "symbol": "none"},
-                {"type": "line", "name": "Suspicious", "encode": {"x": "day", "y": "Suspicious"}, "smooth": True, "symbol": "none"},
+                {"type": "line", "name": "Malicious", "encode": {"x": "day", "y": "Malicious"}, "smooth": False, "symbol": "none"},
+                {"type": "line", "name": "Suspicious", "encode": {"x": "day", "y": "Suspicious"}, "smooth": False, "symbol": "none"},
             ],
         },
         height=240,

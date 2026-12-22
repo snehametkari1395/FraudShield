@@ -37,6 +37,47 @@ class ThreatLogTests(unittest.TestCase):
         tomorrow = date.today() + timedelta(days=1)
         self.assertEqual(threat_log.filter_threat_log(rows, start=tomorrow), [])
 
+    def test_search_language_fields_wildcards_and_free_text(self):
+        scam(department="Finance", sender="billing@hospltal-berlin.de", subject="Invoice INV-2291",
+             body="Updated bank details, pay to LT12 1000 0111 0100 1000. https://hospltal-berlin.de/pay")
+        scam(department="Nursing")
+        rows = threat_log.threat_log_rows()
+        search = threat_log.search_threat_log
+        self.assertEqual(len(search(rows, "domain:*berlin*")), 1)
+        self.assertEqual(len(search(rows, "domain:*berlin* dept:nursing")), 0)
+        self.assertEqual(len(search(rows, "dept:finance dept:nursing")), 2)  # same field = OR
+        self.assertEqual(len(search(rows, 'subject:"INV-2291"')), 1)
+        self.assertEqual(len(search(rows, "iban:LT121000011101001000")), 1)
+        self.assertEqual(len(search(rows, "clicked:no")), 2)
+        self.assertEqual(len(search(rows, "password")), 1)  # free text
+        self.assertEqual(search(rows, 'unclosed "quote'), [])  # no crash
+        fields, words = threat_log.parse_query("verdict:malicious hello http://x.example")
+        self.assertEqual(fields, {"Verdict": ["malicious"]})
+        self.assertEqual(words, "hello http://x.example")  # unknown 'http:' stays free text
+
+    def test_display_helpers(self):
+        from datetime import datetime, timezone
+
+        self.assertEqual(threat_log.defang("hospital-berlin.de"), "hospital-berlin[.]de")
+        now = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)
+        self.assertTrue(threat_log.when_label(now, now).startswith("Today"))
+        self.assertEqual(threat_log.when_label(now - timedelta(days=1), now), "Yesterday")
+        row = {"Clicked": True, "Status": "Open"}
+        self.assertEqual(threat_log.shown_status(row), "User clicked")
+        self.assertEqual(threat_log.shown_status({"Clicked": True, "Status": "Closed"}), "Resolved")
+
+    def test_saved_searches_are_per_person(self):
+        threat_log.save_search("ana", "Bank changes", {"tl_query": "iban:LT12"})
+        threat_log.save_search("ana", "bank changes", {"tl_query": "iban:LT99"})  # same name replaces
+        threat_log.save_search("ben", "Mine", {})
+        self.assertEqual([(s["name"], s["filters"]) for s in threat_log.saved_searches("ana")],
+                         [("bank changes", {"tl_query": "iban:LT99"})])
+        threat_log.delete_saved_search("ana", "bank changes")
+        self.assertEqual(threat_log.saved_searches("ana"), [])
+        self.assertEqual(len(threat_log.saved_searches("ben")), 1)
+        with self.assertRaises(ValueError):
+            threat_log.save_search("ana", "  ", {})
+
     def test_csv_blocks_formula_injection(self):
         scam(subject="=HYPERLINK(\"http://evil.example\")")
         text = threat_log.threat_log_csv(threat_log.threat_log_rows())

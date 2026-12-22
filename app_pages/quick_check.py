@@ -26,51 +26,63 @@ ANSWERS = {
 }
 
 # One narrow column, centred: comfortable on a phone and on a desktop.
-with st.container(horizontal_alignment="center"), st.container(width=460):
+with st.container(horizontal_alignment="center"), st.container(width=560):
     st.markdown(f"## Hi {first_name} 👋")
     st.markdown("Got a strange email or text? Check it here before you click.")
 
-    if not st.session_state.get("quick_open") and not st.session_state.get("quick_result"):
-        if st.button("Check a message", icon=":material/search_check:", type="primary", width="stretch"):
-            st.session_state.quick_open = True
-            st.rerun()
+    # The paste box is open straight away; after an answer it waits behind
+    # "Check another message" so the answer stays in view.
+    show_form = st.session_state.get("quick_open") or not st.session_state.get("quick_result")
+    if show_form:
+        with st.container(border=True):
+            kind = st.segmented_control("It came as", ["Email", "Text (SMS)"], default="Email", required=True)
+            text = st.text_area(
+                "Paste the message",
+                height=180,
+                placeholder="Copy the whole message, including who sent it, and paste it here.",
+            )
+            if st.button("Check it", type="primary", width="stretch", icon=":material/shield:"):
+                if not text.strip():
+                    st.warning("Paste the message first.")
+                else:
+                    message = parse_pasted_message(text) if kind == "Email" else {
+                        "subject": "", "sender": "", "reply_to": "", "raw_headers": "", "body": text,
+                    }
+                    with st.container(border=True):
+                        stepper = LiveStepper("Simple")
+                        result = {}
+                        for event in stream_investigation({
+                            "reporter_name": user.display_name,
+                            "department": PERSONAL_DEPARTMENT if personal else "Staff",
+                            "report_type": "SMS" if kind != "Email" else "Email",
+                            **message,
+                            "eml_attachment_data": [],
+                        }):
+                            stepper.handle(event)
+                            if event["type"] == "done":
+                                result = event
+                    st.session_state.quick_result = result["verdict"]
+                    st.session_state.quick_steps = steps_by_agent(result)
+                    if personal and result["verdict"]["verdict"] in RISKY:
+                        record_guardian_alert(
+                            user.username, user.display_name, "received a likely scam and checked it before clicking.",
+                            result["verdict"]["report_id"],
+                        )
+                    st.session_state.quick_open = False
+                    st.rerun()
 
-    if st.session_state.get("quick_open"):
-        kind = st.segmented_control("It came as", ["Email", "Text (SMS)"], default="Email", required=True)
-        text = st.text_area(
-            "Paste the message",
-            height=180,
-            placeholder="Copy the whole message, including who sent it, and paste it here.",
-        )
-        if st.button("Check it", type="primary", width="stretch", icon=":material/shield:"):
-            if not text.strip():
-                st.warning("Paste the message first.")
-            else:
-                message = parse_pasted_message(text) if kind == "Email" else {
-                    "subject": "", "sender": "", "reply_to": "", "raw_headers": "", "body": text,
-                }
-                with st.container(border=True):
-                    stepper = LiveStepper("Simple")
-                    result = {}
-                    for event in stream_investigation({
-                        "reporter_name": user.display_name,
-                        "department": PERSONAL_DEPARTMENT if personal else "Staff",
-                        "report_type": "SMS" if kind != "Email" else "Email",
-                        **message,
-                        "eml_attachment_data": [],
-                    }):
-                        stepper.handle(event)
-                        if event["type"] == "done":
-                            result = event
-                st.session_state.quick_result = result["verdict"]
-                st.session_state.quick_steps = steps_by_agent(result)
-                if personal and result["verdict"]["verdict"] in RISKY:
-                    record_guardian_alert(
-                        user.username, user.display_name, "received a likely scam and checked it before clicking.",
-                        result["verdict"]["report_id"],
-                    )
-                st.session_state.quick_open = False
-                st.rerun()
+
+    if show_form and not st.session_state.get("quick_result"):
+        st.caption("SIGNS OF A SCAM")
+        with st.container(horizontal=True):
+            for icon, title, detail in (
+                (":material/timer:", "Rush", "“Today only”, “account closes”, “pay now”."),
+                (":material/link:", "Odd link", "The web address doesn't match the company's real one."),
+                (":material/account_balance:", "New bank details", "Any change to where money goes."),
+            ):
+                with st.container(border=True, gap="xxsmall", width="stretch"):
+                    st.markdown(f"{icon} **{title}**")
+                    st.caption(detail)
 
     verdict = st.session_state.get("quick_result")
     if verdict:

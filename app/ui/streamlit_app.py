@@ -116,22 +116,23 @@ def badge(count: int, color: str = "orange") -> str:
 
 # ---- Personal workspace: a short, separate menu -------------------------------
 if personal:
-    personal_home = make_page("personal_home.py", "Home", ":material/home:", default=True)
-    quick_check = make_page("quick_check.py", "Check a message", ":material/search_check:")
-    bills_page = make_page("obligations.py", "Bills", ":material/receipt_long:")
-    pages = {
-        "": [
-            personal_home,
-            quick_check,
-            bills_page,
-            make_page("upload.py", "Add a bill", ":material/upload_file:"),
-            make_page("documents.py", "My documents", ":material/folder:"),
-        ],
-    }
+    # Same text-only look as the work menu, in two short sections.
+    personal_home = make_page("personal_home.py", "Home", None, "Bills, scam checks and family at a glance.",
+                              default=True)
+    quick_check = make_page("quick_check.py", "Check a message", None,
+                            "Paste a strange email or text and get a plain answer.")
+    bills_page = make_page("obligations.py", "Bills", None, "Bills and when they are due.")
+    upload_page = make_page("upload.py", "Add a bill", None, "Upload a bill or letter.")
+    documents_page = make_page("documents.py", "My documents", None, "Bills and letters you saved.")
+    pages = {"": [personal_home, quick_check, bills_page, upload_page, documents_page]}
     page_links = {"quick_check": quick_check, "bills": bills_page}
     search_index = []
     home_page = personal_home
-    section_counts = {}
+    menu = {
+        "My day": [(item.title, [item]) for item in (personal_home, quick_check)],
+        "Bills & papers": [(item.title, [item]) for item in (bills_page, upload_page, documents_page)],
+    }
+    plain_titles = {}
 
 # ---- Work workspace: each role sees only its own sections ---------------------
 else:
@@ -211,34 +212,56 @@ else:
                   "Who did what, and when."),
     }
 
-    sections = {
-        "Check": ["quick_check", "my_reports", "clicked"],
-        "Learn": ["awareness", "copilot"] + (["simulations"] if analyst else []),
-    }
-    if finance:
-        sections["Finance"] = ["fraud", "cases", "documents", "upload", "deadlines", "drafts"]
-        if role == "Finance":
-            sections["Finance"].append("incidents")
-    if analyst:
-        sections["Security"] = ["overview", "inspect", "investigation", "threat_log", "campaigns", "threats",
-                                "departments", "approvals", "incidents", "exposure", "reports"]
-    if role == "Admin":
-        sections["Admin"] = ["ai_ops", "ai_usage", "settings", "users", "integrations", "audit"]
+    # Section -> menu entries. Each entry is (menu label, pages); an entry with
+    # several pages opens its first one and shows the others as tabs on top.
+    def entry(label: str, keys: list[str], count: int = 0, color: str = "orange") -> tuple[str, list[str]]:
+        return label + badge(count, color), keys
 
+    sections: dict[str, list[tuple[str, list[str]]]] = {
+        "Check": [entry("Quick check", ["quick_check", "my_reports"])],
+    }
+    if analyst:
+        sections["Check"].append(entry("Inspect (step by step)", ["inspect"]))
+        sections["Security"] = [
+            entry("Overview", ["overview", "reports"]),
+            entry("Threat log & search", ["threat_log"]),
+            entry("Investigations", ["investigation"]),
+            entry("Campaigns & intel", ["campaigns", "threats"], counts["campaigns"], "red"),
+            entry("Incidents & approvals", ["incidents", "approvals"], counts["approvals"], "yellow"),
+            entry("Exposure monitor", ["exposure"]),
+        ]
+    if finance:
+        sections["Finance"] = [
+            entry("Fraud & suppliers", ["fraud", "cases", "documents", "upload", "deadlines", "drafts"],
+                  counts["payments"], "red"),
+        ]
+        if role == "Finance":
+            sections["Finance"].append(entry("Incidents", ["incidents"]))
+    sections["People"] = [
+        entry("Awareness & risk", ["awareness"] + (["departments", "simulations"] if analyst else [])),
+        entry("Copilot", ["copilot"]),
+    ]
+    if role == "Admin":
+        sections["Admin"] = [
+            entry("AI Ops", ["ai_ops", "ai_usage"]),
+            entry("Developer settings", ["settings"]),
+            entry("Users, audit & integrations", ["users", "audit", "integrations"]),
+        ]
+
+    keys_in_menu = [key for entries in sections.values() for _, keys in entries for key in keys] + ["clicked"]
     page_links = {}
-    for keys in sections.values():
-        for key in keys:
-            file, _, title, icon, help_text = catalogue[key]
-            page_links[key] = make_page(file, title, icon, help_text, default=key == home_key)
-    pages = {name: [page_links[key] for key in keys] for name, keys in sections.items()}
+    for key in keys_in_menu:
+        file, _, title, icon, help_text = catalogue[key]
+        # The work menu is text-only, like a console; icons stay in the personal menu.
+        page_links[key] = make_page(file, catalogue[key][1], None, help_text, default=key == home_key)
+    pages = {"": list(page_links.values())}
     search_index = [(catalogue[key][1], page) for key, page in page_links.items()]
     home_page = page_links[home_key]
-    # Shown on a folded section, so waiting work is never hidden.
-    badge_keys = {"fraud": "payments", "campaigns": "campaigns", "approvals": "approvals"}
-    section_counts = {
-        name: sum(counts[badge_keys[key]] for key in keys if key in badge_keys)
-        for name, keys in sections.items()
+    menu = {
+        section: [(label, [page_links[key] for key in keys]) for label, keys in entries]
+        for section, entries in sections.items()
     }
+    plain_titles = {page_links[key].url_path: catalogue[key][1] for key in page_links}
 
 # Pages other pages can jump to with st.switch_page; only pages this role can open.
 st.session_state["page_links"] = page_links
@@ -255,8 +278,8 @@ def notification_bell(user) -> None:
     icons = {"campaign": ":material/campaign:", "approval": ":material/approval:",
              "overdue": ":material/alarm:", "drift": ":material/trending_down:"}
     with st.popover(
-        str(len(unseen)) if unseen else "",
-        icon=":material/notifications_active:" if unseen else ":material/notifications:",
+        f":yellow[**{len(unseen)} new**]" if unseen else "",
+        icon=None if unseen else ":material/notifications:",
         help="Notifications",
         type="tertiary",
     ):
@@ -311,66 +334,92 @@ def avatar(name: str) -> None:
 # page gets its own button; st.navigation still does the routing.
 page = st.navigation(pages, position="hidden")
 
+def sidebar_style() -> None:
+    """Spacing for the hand-drawn menu (asked for explicitly). Targets only the
+    st-key-* classes of our own keyed containers, plus the public badge class."""
+    from app.ui.style import palette
+
+    teal = palette()["teal"]
+    red = palette()["red"]
+    st.html(f"""<style>
+    .st-key-fs_search button {{ justify-content: flex-start; padding: 0.5rem 0.75rem; min-height: 2.5rem; }}
+    .st-key-fs_search button > div, .st-key-fs_search button > div > span {{ width: 100%; }}
+    .st-key-fs_search button p {{ opacity: 0.6; }}
+    .st-key-fs_search kbd {{ margin-left: auto; font-size: 0.7rem; padding: 0.05rem 0.35rem; border-radius: 4px; }}
+    .st-key-fs_nav {{ gap: 1.4rem !important; margin-top: 0.6rem; }}
+    .st-key-fs_nav [class*="st-key-fs_section_"] {{ gap: 0.15rem !important; }}
+    .st-key-fs_nav [class*="st-key-fs_head_"] p {{
+        font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; opacity: 0.55;
+        margin: 0 0 0 0.75rem;
+    }}
+    .st-key-fs_nav [class*="st-key-fs_head_"] {{ min-height: 1.75rem; }}
+    .st-key-fs_nav a {{ padding: 0.55rem 0.75rem; border-radius: 8px; }}
+    .st-key-fs_nav a > span:last-child, .st-key-fs_nav a > span:last-child > div {{ width: 100%; }}
+    .st-key-fs_nav a p {{
+        display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+        font-size: 0.95rem; line-height: 1.5rem;
+    }}
+    .st-key-fs_nav .stMarkdownBadge {{
+        min-width: 1.4rem; text-align: center; border-radius: 6px; padding: 0 0.4rem;
+        font-size: 0.72rem !important; font-weight: 600; line-height: 1.25rem;
+    }}
+    .st-key-fs_active a {{ background: {teal}1f; }}
+    .st-key-fs_active a p {{ color: {teal}; font-weight: 600; }}
+    .st-key-fs_emergency {{ border-color: {red}66 !important; margin-top: 0.6rem; padding: 0.3rem !important; }}
+    .st-key-fs_emergency a {{ padding: 0.45rem 0.75rem; }}
+    .st-key-fs_emergency a > span:last-child, .st-key-fs_emergency a > span:last-child > div {{ width: 100%; }}
+    .st-key-fs_emergency a p {{ text-align: center; }}
+    </style>""")
+
+
 with st.sidebar:
     user = st.session_state.authenticated_user
+    sidebar_style()
     if not personal:
         from app.ui.search import search_dialog
 
-        if st.button("Search…", icon=":material/search:", width="stretch", shortcut="Ctrl+K",
+        if st.button("Search...", width="stretch", shortcut="Ctrl+K", key="fs_search",
                      help="Find a domain, IBAN, sender, report, incident or page"):
             search_dialog(user, search_index)
 
-    emergency = page_links.get("clicked")
-    # Long menus (analysts, admins) fold each section; the open page's section
-    # and Check stay open. Short menus (staff) stay flat.
-    foldable = sum(len(items) for items in pages.values()) > 8
-    for section, section_pages in pages.items():
-        links = [item for item in section_pages if item is not emergency]
-        if not foldable or not section:
-            with st.container(gap="xxsmall"):
+    # One link per menu entry. An entry with several pages links to the open
+    # page while you are on one of them, so the entry stays highlighted.
+    with st.container(key="fs_nav", gap=None):
+        for number, (section, entries) in enumerate(menu.items()):
+            with st.container(key=f"fs_section_{number}", gap=None):
                 if section:
-                    st.caption(section.upper())
-                for item in links:
-                    st.page_link(item, width="stretch")
-            continue
-        current = any(item.url_path == page.url_path for item in links)
-        waiting = section_counts.get(section, 0)
-        label = f"**{section}**" + (f" :orange-badge[{waiting}]" if waiting and not current else "")
-        with st.expander(
-            label, expanded=current or section == "Check", type="compact",
-            # A new key per page, so the section holding the open page unfolds
-            # after every navigation; folding by hand lasts while you stay.
-            key=f"nav_section_{section}_{page.url_path}",
-        ):
-            for item in links:
-                st.page_link(item, width="stretch")
+                    with st.container(key=f"fs_head_{number}"):
+                        st.markdown(section.upper())
+                for label, group in entries:
+                    target = next((item for item in group if item.url_path == page.url_path), None)
+                    if target is not None:
+                        with st.container(key="fs_active"):
+                            st.page_link(target, label=label, width="stretch")
+                    else:
+                        st.page_link(group[0], label=label, width="stretch")
 
+    emergency = page_links.get("clicked")
     if emergency is not None:
-        with st.container(border=True):
-            st.page_link(
-                emergency, label=":red[**I clicked something**]",
-                icon=":material/emergency_home:", width="stretch",
-            )
+        with st.container(border=True, key="fs_emergency"):
+            st.page_link(emergency, label=":red[**I clicked something**]", width="stretch")
 
-    st.divider()
-    with st.container(border=True, gap="xxsmall"):
-        st.caption("WORKSPACE")
-        if personal:
-            st.markdown(f"**{user.display_name}**")
-            st.caption("Personal · bills, scam checks, family")
-        else:
-            st.markdown(f"**{ORGANISATION_NAME}**")
-            st.caption(f"Organisation · {len([u for u in list_users() if u['is_active']])} user(s)")
-        st.segmented_control(
-            "Workspace",
-            ["Work", "Personal"],
-            default="Personal" if personal else "Work",
-            required=True,
-            key="workspace_choice",
-            on_change=switch_workspace,
-            label_visibility="collapsed",
-            width="stretch",
-        )
+    st.space("medium")
+    if personal:
+        help_text = "Personal · bills, scam checks, family"
+    else:
+        active = len([u for u in list_users() if u["is_active"]])
+        help_text = f"{ORGANISATION_NAME} · {active} user(s)"
+    st.segmented_control(
+        "Workspace",
+        ["Work", "Personal"],
+        default="Personal" if personal else "Work",
+        required=True,
+        key="workspace_choice",
+        on_change=switch_workspace,
+        label_visibility="collapsed",
+        width="stretch",
+        help=help_text,
+    )
     with st.container(horizontal=True, vertical_alignment="center", gap="small"):
         avatar(user.display_name)
         st.markdown(f"**{user.display_name}**  \n:gray[{user.role}]", width="stretch")
@@ -386,4 +435,17 @@ with st.sidebar:
 
 if st.session_state.pop("workspace_switched", False):
     st.switch_page(home_page)
+
+# Menu entries that hold several pages show them as tabs above the page.
+group = next((g for entries in menu.values() for _, g in entries
+              if len(g) > 1 and any(item.url_path == page.url_path for item in g)), None)
+if group:
+    by_title = {plain_titles.get(item.url_path, item.title): item for item in group}
+    current_title = plain_titles.get(page.url_path, page.title)
+    chosen = st.segmented_control(
+        "Section pages", list(by_title), default=current_title, required=True,
+        key=f"subnav_{page.url_path}", label_visibility="collapsed",
+    )
+    if chosen and chosen != current_title:
+        st.switch_page(by_title[chosen])
 page.run()

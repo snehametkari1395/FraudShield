@@ -3,6 +3,8 @@
 import csv
 import io
 import re
+import shlex
+from fnmatch import fnmatchcase
 from datetime import date, datetime, timezone
 
 from app.services.fraudshield import extract_domain, extract_sender_address, list_security_campaigns, list_security_reports
@@ -39,6 +41,8 @@ def threat_log_rows() -> list[dict]:
             "Channel": report.report_type,
             "Sender": report.sender,
             "Domains": ", ".join(domains),
+            "Sender domain": sender_domain or (domains[0] if domains else ""),
+            "Clicked": "Reporter says they" in (report.reporter_feedback or ""),
             "Subject": report.subject,
             "Campaign": campaign.title if campaign and campaign.report_count >= 2 else "",
             "Status": report.status,
@@ -106,3 +110,110 @@ def to_csv(rows: list[dict], columns: list[str]) -> str:
 
 def threat_log_csv(rows: list[dict]) -> str:
     return to_csv(rows, COLUMNS)
+
+
+# ---- Search syntax: free words plus field:value tokens -----------------------
+# domain:*berlin* verdict:malicious type:"invoice fraud" dept:finance
+# campaign:any|none clicked:yes status:closed iban:LT12... sender:ceo@
+QUERY_FIELDS = {
+    "domain": "Domains", "verdict": "Verdict", "type": "Type", "dept": "Department",
+    "department": "Department", "campaign": "Campaign", "status": "Status", "sender": "Sender",
+    "subject": "Subject", "channel": "Channel", "clicked": "Clicked", "iban": "_text",
+}
+
+
+def parse_query(text: str) -> tuple[dict[str, list[str]], str]:
+    """Split a search box into field filters and the remaining free text."""
+    try:
+        tokens = shlex.split(text or "")
+    except ValueError:  # an unclosed quote: treat everything as plain words
+        tokens = (text or "").split()
+    fields: dict[str, list[str]] = {}
+    words = []
+    for token in tokens:
+        name, sep, value = token.partition(":")
+        if sep and value and name.casefold() in QUERY_FIELDS:
+            fields.setdefault(QUERY_FIELDS[name.casefold()], []).append(value)
+        else:
+            words.append(token)
+    return fields, " ".join(words)
+
+
+def _field_matches(row: dict, column: str, pattern: str) -> bool:
+    needle = pattern.casefold()
+    if column == "Clicked":
+        return row["Clicked"] == (needle in {"yes", "true", "1", "y"})
+    if column == "Campaign" and needle in {"any", "none"}:
+        return bool(row["Campaign"]) == (needle == "any")
+    if column == "_text":
+        return _compact(pattern) in _compact(row["_text"])
+    values = [part.strip() for part in str(row[column] or "").split(",")] if column == "Domains" else [str(row[column] or "")]
+    for value in values:
+        value = value.casefold()
+        if any(char in needle for char in "*?["):
+            if fnmatchcase(value, needle):
+                return True
+        elif needle in value:
+            return True
+    return False
+
+
+def search_threat_log(rows: list[dict], query: str) -> list[dict]:
+    """Rows matching every field:value token (several values for one field mean OR)
+    and the free text, which works like the keyword filter."""
+    fields, words = parse_query(query)
+    rows = filter_threat_log(rows, keyword=words) if words else rows
+    return [
+        row for row in rows
+        if all(any(_field_matches(row, column, value) for value in values) for column, values in fields.items())
+    ]
+
+
+def defang(domain: str) -> str:
+    """hospital-berlin.de -> hospital-berlin[.]de, so a copied domain is never a live link."""
+    return (domain or "").replace(".", "[.]")
+
+
+def shown_status(row: dict) -> str:
+    """Status in plain words; an open report where someone clicked says so."""
+    if row["Clicked"] and row["Status"] not in {"Closed", "Resolved"}:
+        return "User clicked"
+    return {"Closed": "Resolved"}.get(row["Status"], row["Status"])
+
+
+def when_label(moment: datetime, now: datetime | None = None) -> str:
+    now = now or datetime.now(timezone.utc)
+    local, today = moment.astimezone(), now.astimezone().date()
+    if local.date() == today:
+        return f"Today {local:%H:%M}"
+    if (today - local.date()).days == 1:
+        return "Yesterday"
+    return f"{local.day} {local:%b}" + ("" if local.year == today.year else f" {local.year}")
+
+
+# ---- Saved searches, per person ---------------------------------------------
+def saved_searches(username: str) -> list[dict]:
+    from app.services.app_settings import get_setting
+
+    return list((get_setting("saved_searches") or {}).get(username, []))
+
+
+def save_search(username: str, name: str, filters: dict) -> None:
+    from app.services.app_settings import get_setting, save_settings
+
+    name = name.strip()
+    if not name:
+        raise ValueError("Give the search a name.")
+    everything = dict(get_setting("saved_searches") or {})
+    mine = [item for item in everything.get(username, []) if item["name"].casefold() != name.casefold()]
+    mine.append({"name": name[:80], "filters": filters, "saved": datetime.now(timezone.utc).isoformat()})
+    everything[username] = mine[-12:]
+    save_settings({"saved_searches": everything}, username)
+
+
+def delete_saved_search(username: str, name: str) -> None:
+    from app.services.app_settings import get_setting, save_settings
+
+    everything = dict(get_setting("saved_searches") or {})
+    everything[username] = [item for item in everything.get(username, []) if item["name"] != name]
+    save_settings({"saved_searches": everything}, username)
