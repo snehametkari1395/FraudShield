@@ -313,3 +313,47 @@ class AttachmentInspectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FileReputationTests(unittest.TestCase):
+    def setUp(self):
+        use_memory_database(self)
+        from app.services import file_reputation
+
+        self.reputation = file_reputation
+        file_reputation._cache.clear()
+        self.env = patch.dict(os.environ, {"VIRUSTOTAL_API_KEY": "test-key", "FRAUDSHIELD_WEBHOOK_URL": ""})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def attachment(self, sha="a" * 64):
+        return {"filename": "invoice.pdf", "mime_type": "application/pdf", "sha256": sha, "size": "10", "findings": []}
+
+    def test_known_malware_raises_the_score_and_only_the_hash_is_sent(self):
+        answer = {"queried": True, "found": True, "malicious": 40, "suspicious": 1}
+        common = dict(reporter_name="A", department="Finance", report_type="Email", subject="Invoice",
+                      sender="Billing <billing@supplier.example>", reply_to="", body="See attached.", raw_headers="")
+        with patch("app.services.production_adapters.lookup_virustotal_hash", return_value=answer) as lookup:
+            flagged = analyze_security_report(**common, eml_attachment_data=[self.attachment()])
+            again = analyze_security_report(**common, eml_attachment_data=[self.attachment()])
+        lookup.assert_called_once_with("a" * 64)  # remembered for the second message
+        self.assertIn("attachment_known_malware", json.dumps(flagged.indicators))
+        self.assertEqual(flagged.score, again.score)
+        with patch.dict(os.environ, {"VIRUSTOTAL_API_KEY": ""}):
+            plain = analyze_security_report(**common, eml_attachment_data=[self.attachment("b" * 64)])
+        self.assertGreaterEqual(flagged.score, plain.score + 60)
+
+    def test_unknown_clean_and_failed_lookups_add_nothing(self):
+        for answer in ({"queried": True, "found": False}, {"queried": True, "found": True, "malicious": 0},
+                       {"queried": False, "reason": "HTTPStatusError"}):
+            self.reputation._cache.clear()
+            with patch("app.services.production_adapters.lookup_virustotal_hash", return_value=answer):
+                self.assertEqual(self.reputation.reputation_findings("x.pdf", "c" * 64), [])
+
+    def test_evaluation_runs_never_look_up(self):
+        from app.services.fraudshield_evaluation import isolated_security_database
+
+        with patch("app.services.production_adapters.lookup_virustotal_hash") as lookup, isolated_security_database():
+            self.reputation.add_reputation([self.attachment()])
+        lookup.assert_not_called()
+        self.assertFalse(self.reputation.OFFLINE)

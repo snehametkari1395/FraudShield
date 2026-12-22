@@ -27,9 +27,13 @@ def isolated_security_database() -> Iterator[None]:
     originals = [module.SessionLocal for module in modules]
     for module in modules:
         module.SessionLocal = factory
+    from app.services import file_reputation
+
+    was_offline, file_reputation.OFFLINE = file_reputation.OFFLINE, True  # results mustn't depend on the internet
     try:
         yield
     finally:
+        file_reputation.OFFLINE = was_offline
         for module, original in zip(modules, originals):
             module.SessionLocal = original
         engine.dispose()

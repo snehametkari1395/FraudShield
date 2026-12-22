@@ -40,6 +40,36 @@ Weakest types: malware attachments (2 of 4 caught) and prize/lottery scams
 (2 of 3). A detection test with live (anonymised) hospital mail is still
 needed before trusting these rates in production.
 
+### 1b. Real public emails (not written by us)
+
+To check the rules on mail we didn't write, the detector (unchanged) was run
+once on 500 real emails: 250 random phishing emails from Jose Nazario's
+phishing corpus (2024, CC-BY-4.0) and 250 random normal emails from the Apache
+SpamAssassin "easy ham" corpus. Code: `app/services/public_corpus_test.py`;
+report: docs/EVALUATION_REAL_MAIL.md.
+
+| Metric (threshold 30) | Our test set | Real public emails |
+|---|---|---|
+| Scams caught | 52 / 56 (93%) | **131 / 250 (52%)** |
+| False alarms | 0 / 40 (0%) | **33 / 250 (13%)** |
+| Precision | 100% | 80% |
+
+**The real-mail numbers are much worse, and they're the more honest ones.**
+- *Missed phishing:* 57 of the 119 missed emails had no warning sign the
+  rules know (for example short messages, images instead of text, other
+  languages). Most caught phishing was caught by failed SPF/DKIM/DMARC checks,
+  not by the wording.
+- *False alarms:* mostly mailing-list mail. Lists set a different Reply-To
+  address and contain "click here" links, which the rules treat as
+  suspicious.
+- *Caveats:* the normal emails are from 2002–2003 (mailing lists, not hospital
+  mail) and the phishing from 2024, so the two sets differ in more than
+  "scam or not". The phishing all came to one person's inbox.
+
+The rules were not changed after this run. Improving them should use a
+different sample (another year of the corpus) for tuning and keep this one
+for re-testing.
+
 ## 2. Assistant playbook search (held-out test set)
 
 When staff ask "what do we do now?", the assistant calls

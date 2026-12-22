@@ -170,6 +170,13 @@ internet, PDF scripts and launch commands, zips containing programs or locked
 with a password, HTML login pages and programs named like documents. It is a
 static check, not a sandbox.
 
+**Optional: VirusTotal.** With a free key from <https://www.virustotal.com>
+in `VIRUSTOTAL_API_KEY`, each attachment's SHA-256 fingerprint (never the file)
+is looked up. 3 or more antivirus engines flagging it adds 70 points ("Known
+harmful file"); 1–2 adds 25. At most 3 lookups per message; answers are
+remembered for an hour (the free key allows about 4 lookups a minute). A new,
+never-seen file shows as unknown. Test and evaluation runs never look up.
+
 ## What hasn't been tested live
 
 The Outlook add-in, Gmail add-on, Gmail scan, Microsoft 365 and Google Workspace scans, Telegram bot

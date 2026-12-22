@@ -3,7 +3,7 @@
 import streamlit as st
 
 from app.config import FRAUDSHIELD_PUBLIC_URL, _env
-from app.services import gmail_scan, google_workspace_scan, m365_scan, telegram_bot, webhooks
+from app.services import file_reputation, gmail_scan, google_workspace_scan, m365_scan, telegram_bot, webhooks
 from app.services.production_adapters import adapter_statuses
 from app.services.threat_feeds import feed_status
 from app.ui.sso import sso_providers
@@ -52,6 +52,10 @@ with st.container(horizontal=True):
          "Checks new mail in staff Gmail inboxes, read-only, filed under each person's department.",
          google_workspace_scan.is_configured(), "Ready" if google_workspace_scan.is_configured() else "Needs setup",
          "service account with domain-wide delegation, then GOOGLE_WORKSPACE_* in .env")
+    card(":material/fingerprint:", "VirusTotal file check",
+         "Checks attachments' fingerprints against known malware; the files themselves never leave.",
+         file_reputation.is_configured(), "Ready" if file_reputation.is_configured() else "Needs setup",
+         "add a free VIRUSTOTAL_API_KEY to .env")
 
 telegram_users = len(telegram_bot.allowed_users())
 with st.container(horizontal=True):

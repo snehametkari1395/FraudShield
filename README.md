@@ -45,7 +45,8 @@ provider is used only after explicit consent.
 - Attachment check without opening anything: Office macros, documents that load
   a template from the internet, PDFs with scripts or launch commands, zips with
   programs or a password, HTML login pages, programs named like documents
-  (a static check, not a sandbox)
+  (a static check, not a sandbox); with a free VirusTotal key, each
+  attachment's fingerprint (never the file) is checked against known malware
 - LangGraph investigation: five checks run in parallel (sender, links,
   attachments, language, scam type), then verdict and campaign. A live stepper
   shows each finding as soon as it is found: one everyday sentence per step,
@@ -297,11 +298,12 @@ of a fact. Every response action needs analyst approval.
   bills are not yet separated per person.
 - **Detection is rule-based and misses things.** On the test set (2026-12-v2,
   96 messages) it catches 52 of 56 scams (93%) with no false alarms (0 of 40).
-  It still misses a plain message with just a link from a new domain, a
-  "staff survey reward" link, and zip files (it can't look inside them).
-  Verified mail from a hacked internal or supplier account is scored more
-  leniently. The sets are small and synthetic, and the English test set's
-  first results were seen before the rules were improved; see the AI Ops page.
+  It still misses a plain message with just a link from a new domain and a
+  "staff survey reward" link. Verified mail from a hacked internal or supplier
+  account is scored more leniently. **On 500 real public emails it does much
+  worse: 52% of phishing caught, 13% false alarms** (docs/EVALUATION.md §1b),
+  mostly because real phishing often has no warning sign the rules know, and
+  mailing lists look suspicious to them.
 - Risk scores are triage signals for a human analyst, not final verdicts.
 
 ## Quick start on Windows

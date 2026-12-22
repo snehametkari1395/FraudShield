@@ -386,6 +386,7 @@ AGENT_OF = {
     "attachment_pdf_embedded": "attachments", "attachment_pdf_autorun": "attachments",
     "attachment_html_login": "attachments", "attachment_html_redirect": "attachments",
     "attachment_disguised_program": "attachments", "attachment_broken": "attachments",
+    "attachment_known_malware": "attachments", "attachment_flagged_by_some": "attachments",
     "urgency": "language", "credential_request": "language", "payment_request": "language",
     "threat": "language", "remote_access_request": "language",
     "scam_pattern": "scam_type", "lookalike_with_request": "verdict",

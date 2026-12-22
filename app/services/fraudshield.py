@@ -414,6 +414,9 @@ def analyze_security_report(
         score += points
         indicator["points"] = points
         indicators.append(indicator)
+    from app.services.file_reputation import add_reputation
+
+    add_reputation(attachments)  # VirusTotal fingerprint lookup, only when a key is set
     for attachment in attachments:
         for finding in (attachment.get("findings") or [])[:4] if isinstance(attachment, dict) else []:
             points = int(finding.get("points", 0))
