@@ -14,9 +14,11 @@ MODEL_PRICES: dict[str, tuple[float, float]] = {
     "claude-opus-5-5": (4.0, 20.0),
     "claude-sonnet-5-5": (2.0, 10.0),
     "claude-haiku-5-5": (0.10, 0.50),
-    # Published list price at the time of writing; other OpenAI models use the
-    # default price an admin sets under Settings > Limits.
+    # OpenAI list prices from developers.openai.com/api/docs/models (December 2026).
     "gpt-6.3-astra": (8.0, 40.0),
+    "gpt-6.2-sol": (2.0, 10.0),
+    "gpt-6.1-terra": (1.0, 5.0),
+    "gpt-6-luna": (0.10, 0.50),
 }
 
 
