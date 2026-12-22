@@ -16,3 +16,6 @@ sentinel-cache/
 .streamlit/secrets.toml
 gmail-client.json
 fraudshield-gmail/
+fraudshield-m365/
+fraudshield-gws/
+*service-account*.json

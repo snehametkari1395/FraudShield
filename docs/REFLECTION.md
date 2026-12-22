@@ -69,8 +69,9 @@ finish), and duplicate seeding of the sample data.
 
 1. **Grow the Assistant evaluation.** The two gaps it found (no supplier-record
    tool; AI-aimed text and bank changes not flagged) are fixed and re-tested on
-   new questions. Next: 50+ questions, and a faithfulness judge that ignores
-   statements about what the Assistant itself did or didn't do.
+   new questions. It now has 50 questions. Next: a faithfulness judge that ignores
+   statements about what the Assistant itself did or didn't do, and questions
+   written by someone other than the developer.
 2. **Test on real mail.** One month of anonymised reported emails from a
    partner organisation, labelled by their IT staff.
 3. **Learn from analyst verdicts.** When an analyst overrides a verdict, keep

@@ -119,6 +119,26 @@ under the person's department from Microsoft Entra ID.
 Run it with **Scan mailboxes now** on Integrations. With the background worker
 it runs every 30 minutes. FraudShield never sends, moves or deletes mail.
 
+## 6b. Google Workspace mailbox scan (organisation)
+
+The same as Microsoft 365, for hospitals on Google Workspace. Read-only; each
+result is filed under the person's department from the Google directory.
+
+1. In Google Cloud: create a project, enable the **Gmail API** and the
+   **Admin SDK API**, then create a **service account** and download its JSON
+   key. Name the file so it contains `service-account` (git ignores it).
+2. In the Workspace Admin console: **Security → Access and data control → API
+   controls → Domain-wide delegation → Add new**. Enter the service account's
+   client ID and these two scopes:
+   `https://www.googleapis.com/auth/gmail.readonly,https://www.googleapis.com/auth/admin.directory.user.readonly`
+3. In `.env`: `GOOGLE_WORKSPACE_SERVICE_ACCOUNT_FILE` (path to the key),
+   `GOOGLE_WORKSPACE_ADMIN` (an admin address, used only to read the staff
+   list) and `GOOGLE_WORKSPACE_MAILBOXES` (comma-separated; empty = everyone).
+4. Tell staff that incoming mail is checked for scams.
+
+Run it with **Scan mailboxes now** on Integrations; with the background worker
+it runs every 30 minutes together with Microsoft 365.
+
 ## 7. Telegram bot
 
 1. In Telegram, message **@BotFather**, send `/newbot`, copy the token.
@@ -152,7 +172,7 @@ static check, not a sandbox.
 
 ## What hasn't been tested live
 
-The Outlook add-in, Gmail add-on, Gmail scan, Microsoft 365 scan, Telegram bot
+The Outlook add-in, Gmail add-on, Gmail scan, Microsoft 365 and Google Workspace scans, Telegram bot
 and Google/Microsoft sign-in were tested with automated tests and fakes, not
 against real Microsoft, Google or Telegram accounts, because that needs your
 own accounts and keys. The Outlook panel was also run for real in a browser

@@ -78,9 +78,9 @@ provider is used only after explicit consent.
   checked messages are compared with them
 - Training: 12 "what do you do?" quiz questions with shuffled answers, and
   8 practice phishing emails for phishing tests
-- Microsoft 365 mailbox scan (organisation): checks new mail in the mailboxes
-  you name, read-only, filed under each person's department; every 30 minutes
-  with the background worker, or "Scan mailboxes now"
+- Microsoft 365 and Google Workspace mailbox scans (organisation): check new
+  mail in the mailboxes you name, read-only, filed under each person's
+  department; every 30 minutes with the background worker, or "Scan mailboxes now"
 - Telegram bot: staff forward a suspicious message and get a plain answer;
   only allow-listed Telegram users can use it
 - Webhook: flagged reports and new incidents are sent, signed, to your own
@@ -266,20 +266,19 @@ of a fact. Every response action needs analyst approval.
 ## Important current limitations
 
 - **The AI assistant was evaluated on a small sample** (Claude Sonnet 5.5 via
-  OpenRouter, 22 Dec 2026): two held-out sets of 8 questions, each run once.
-  Latest: right tool 8/8, key facts 100%, prompt injection resisted 1/1,
-  faithfulness (Ragas) 66%. See docs/EVALUATION.md §5. Without a key it runs
+  OpenRouter, 22 Dec 2026): 40 held-out questions in three sets, each run
+  once: right tool 40/40, key facts 98%, prompt injection resisted 5/5,
+  faithfulness (Ragas) about 64%. See docs/EVALUATION.md §5. Without a key it runs
   in local mode (document search only).
 - **Reading text from screenshots sends the image to the AI provider** (after
   consent, without EXIF data). QR codes are read locally.
 - **Document search** combines keyword (BM25-style) ranking with simple local
   vectors, not model embeddings.
-- **Organisation-wide scanning is Microsoft 365 only.** Google Workspace
-  mailboxes aren't scanned (people can scan their own Gmail in personal mode).
 - **The attachment check is static.** It reads files without running them; it
   isn't a sandbox, so a well-hidden harmful file can still pass.
 - **Integrations are tested with fakes, not real accounts.** The Outlook
-  add-in, Gmail add-on, Gmail scan, Microsoft 365 scan, Telegram bot and
+  add-in, Gmail add-on, Gmail scan, Microsoft 365 and Google Workspace scans,
+  Telegram bot and
   Google/Microsoft sign-in need your own accounts and keys
   (docs/INTEGRATIONS.md). The Outlook panel and the webhook were run locally
   in a browser with a pretend Outlook.

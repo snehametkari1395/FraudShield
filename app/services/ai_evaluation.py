@@ -37,7 +37,8 @@ from app.models import DocumentChunkRecord, DocumentRecord
 from app.services import documents
 from app.services.evaluation import run_synthetic_evaluation
 from app.services.fraudshield_evaluation import isolated_security_database, run_fraudshield_evaluation
-from app.services.playbook_eval_set import PRACTICE_QUESTIONS, TEST_QUESTIONS
+from app.services.playbook_eval_set import (PRACTICE_QUESTIONS, PRACTICE_QUESTIONS_2, TEST_QUESTIONS,
+                                            TEST_QUESTIONS_2)
 
 RAG_EVAL_CASES: list[dict[str, str]] = [
     {
@@ -278,7 +279,10 @@ def run_playbook_evaluation() -> dict[str, Any]:
 
     with isolated_security_database():
         seed_playbooks()
-        return {"practice": _playbook_scores(PRACTICE_QUESTIONS), "test": _playbook_scores(TEST_QUESTIONS)}
+        return {"practice": _playbook_scores(PRACTICE_QUESTIONS + PRACTICE_QUESTIONS_2),
+                "test": _playbook_scores(TEST_QUESTIONS + TEST_QUESTIONS_2),
+                "test_original": _playbook_scores(TEST_QUESTIONS),
+                "test_new_playbooks": _playbook_scores(TEST_QUESTIONS_2)}
 
 
 def detection_summary() -> dict[str, Any]:

@@ -43,17 +43,22 @@ def daily_exposure_scan() -> dict:
 
 @celery_app.task(name="fraudshield.poll_mailbox")
 def poll_mailbox() -> dict:
-    """Check new mail in the organisation's Microsoft 365 mailboxes (read-only)."""
+    """Check new mail in the organisation's Microsoft 365 and Google Workspace mailboxes (read-only)."""
     from app.db import initialize_database
-    from app.services import m365_scan
+    from app.services import google_workspace_scan, m365_scan
 
     checked_at = datetime.now(timezone.utc).isoformat()
-    if not m365_scan.is_configured():
-        return {"ran": False, "reason": "Microsoft 365 scanning is not set up", "checked_at": checked_at}
+    scanners = {"microsoft_365": (m365_scan, {"hours": 2}), "google_workspace": (google_workspace_scan, {"days": 1})}
+    ready = {name: item for name, item in scanners.items() if item[0].is_configured()}
+    if not ready:
+        return {"ran": False, "reason": "Mailbox scanning is not set up", "checked_at": checked_at}
     initialize_database()
-    summary = m365_scan.scan_mailboxes(hours=2)
-    return {"ran": True, "mailboxes": summary["mailboxes"], "checked": summary["checked"],
-            "flagged": len(summary["flagged"]), "errors": len(summary["errors"]), "checked_at": checked_at}
+    results = {}
+    for name, (module, options) in ready.items():
+        summary = module.scan_mailboxes(**options)
+        results[name] = {"mailboxes": summary["mailboxes"], "checked": summary["checked"],
+                         "flagged": len(summary["flagged"]), "errors": len(summary["errors"])}
+    return {"ran": True, **results, "checked_at": checked_at}
 
 
 @celery_app.task(name="fraudshield.refresh_threat_feeds")

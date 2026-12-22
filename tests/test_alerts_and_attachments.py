@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 import httpx
 
-from app.services import m365_scan, telegram_bot, webhooks
+from app.services import google_workspace_scan, m365_scan, telegram_bot, webhooks
 from app.services.attachment_inspect import inspect_attachment
 from app.services.fraudshield import analyze_security_report, list_security_reports, parse_eml
 from tests.memory_db import use_memory_database
@@ -212,6 +212,56 @@ class MicrosoftScanTests(unittest.TestCase):
         with patch.dict(os.environ, {"M365_TENANT_ID": "", "M365_CLIENT_ID": "", "MICROSOFT_CLIENT_ID": ""}):
             with self.assertRaises(RuntimeError):
                 m365_scan.scan_mailboxes()
+
+
+class FakeWorkspace:
+    def __init__(self):
+        self.mail = {"ana@hospital.example": {"g1": mime("IT <it@helpdesk-reset.example>", "Password expires", SCAM_TEXT),
+                                              "g2": mime("Sam <sam@hospital.example>", "Lunch", "Lunch on Friday?")}}
+
+    def users(self):
+        return [{"primaryEmail": "Ana@hospital.example", "name": {"fullName": "Ana"},
+                 "organizations": [{"department": "Radiology"}]},
+                {"primaryEmail": "gone@hospital.example", "suspended": True},
+                {"primaryEmail": "ben@hospital.example", "name": {"fullName": "Ben"}}]
+
+    def message_ids(self, email, days, limit):
+        if email == "ben@hospital.example":
+            raise PermissionError("delegation not allowed")
+        return list(self.mail.get(email, {}))
+
+    def raw_message(self, email, message_id):
+        return self.mail[email][message_id]
+
+
+class GoogleWorkspaceScanTests(unittest.TestCase):
+    def setUp(self):
+        use_memory_database(self)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        state = patch.object(google_workspace_scan, "STATE_FILE", Path(folder.name) / "seen.json")
+        state.start()
+        self.addCleanup(state.stop)
+        self.env = patch.dict(os.environ, {"GOOGLE_WORKSPACE_MAILBOXES": "", "FRAUDSHIELD_WEBHOOK_URL": ""})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def test_scans_once_under_the_directory_department(self):
+        summary = google_workspace_scan.scan_mailboxes(client=FakeWorkspace())
+        self.assertEqual((summary["mailboxes"], summary["checked"]), (2, 2))
+        self.assertEqual([item["mailbox"] for item in summary["flagged"]], ["ana@hospital.example"])
+        self.assertEqual(summary["errors"], ["ben@hospital.example: PermissionError"])
+        reports = list_security_reports()
+        self.assertEqual({(r.department, r.report_type) for r in reports}, {("Radiology", "Google Workspace scan")})
+        self.assertEqual(google_workspace_scan.scan_mailboxes(client=FakeWorkspace())["checked"], 0)
+
+    def test_named_mailboxes_and_not_set_up(self):
+        with patch.dict(os.environ, {"GOOGLE_WORKSPACE_MAILBOXES": "ben@hospital.example"}):
+            people = google_workspace_scan.list_mailboxes(FakeWorkspace())
+        self.assertEqual([(p["mail"], p["department"]) for p in people], [("ben@hospital.example", "Unassigned")])
+        with patch.dict(os.environ, {"GOOGLE_WORKSPACE_SERVICE_ACCOUNT_FILE": "", "GOOGLE_WORKSPACE_ADMIN": ""}):
+            with self.assertRaises(RuntimeError):
+                google_workspace_scan.scan_mailboxes()
 
 
 class AttachmentInspectionTests(unittest.TestCase):

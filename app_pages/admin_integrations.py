@@ -3,7 +3,7 @@
 import streamlit as st
 
 from app.config import FRAUDSHIELD_PUBLIC_URL, _env
-from app.services import gmail_scan, m365_scan, telegram_bot, webhooks
+from app.services import gmail_scan, google_workspace_scan, m365_scan, telegram_bot, webhooks
 from app.services.production_adapters import adapter_statuses
 from app.services.threat_feeds import feed_status
 from app.ui.sso import sso_providers
@@ -48,6 +48,10 @@ with st.container(horizontal=True):
     card(":material/dataset:", "Public threat feeds", "Known scam links from OpenPhish (and URLhaus with a key).",
          bool(feeds), f"{sum(f['entries'] for f in feeds.values())} links loaded" if feeds else "Not loaded",
          "press 'Update feeds now' on Threat intel")
+    card(":material/corporate_fare:", "Google Workspace mailbox scan",
+         "Checks new mail in staff Gmail inboxes, read-only, filed under each person's department.",
+         google_workspace_scan.is_configured(), "Ready" if google_workspace_scan.is_configured() else "Needs setup",
+         "service account with domain-wide delegation, then GOOGLE_WORKSPACE_* in .env")
 
 telegram_users = len(telegram_bot.allowed_users())
 with st.container(horizontal=True):
@@ -77,17 +81,19 @@ st.dataframe(
 )
 
 
-if m365_scan.is_configured():
-    st.subheader("Microsoft 365 mailboxes", anchor=False)
+def mailbox_scan_section(module, title: str, key: str, **options) -> None:
+    if not module.is_configured():
+        return
+    st.subheader(title, anchor=False)
     st.caption("Runs every 30 minutes when the background worker is on. You can also run it now.")
-    if st.button("Scan mailboxes now", icon=":material/search:"):
+    if st.button("Scan mailboxes now", icon=":material/search:", key=f"scan_{key}"):
         with st.spinner("Checking new mail..."):
             try:
-                st.session_state.m365_results = m365_scan.scan_mailboxes(hours=24)
+                st.session_state[key] = module.scan_mailboxes(**options)
             except Exception as error:  # show a short reason, never the secret
-                st.session_state.m365_results = {"error": str(error)[:200] if isinstance(error, RuntimeError)
-                                                 else error.__class__.__name__}
-    result = st.session_state.get("m365_results")
+                st.session_state[key] = {"error": str(error)[:200] if isinstance(error, RuntimeError)
+                                         else error.__class__.__name__}
+    result = st.session_state.get(key)
     if result and "error" in result:
         st.error(f"The scan didn't run: {result['error']}")
     elif result:
@@ -97,6 +103,10 @@ if m365_scan.is_configured():
             st.dataframe(result["flagged"], hide_index=True)
         if result["errors"]:
             st.warning("Some mailboxes couldn't be read: " + "; ".join(result["errors"][:5]))
+
+
+mailbox_scan_section(m365_scan, "Microsoft 365 mailboxes", "m365_results", hours=24)
+mailbox_scan_section(google_workspace_scan, "Google Workspace mailboxes", "gws_results", days=1)
 
 if webhooks.is_configured():
     st.subheader("Webhook", anchor=False)

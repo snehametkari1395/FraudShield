@@ -722,6 +722,45 @@ def seed_playbooks() -> int:
             "4. Document the response and regulatory impact.",
             ["T1657 - Financial Theft"],
         ),
+        (
+            "Malware or harmful attachment",
+            "Malware",
+            "1. Disconnect the device from the network (unplug or turn off Wi-Fi); don't switch it off. "
+            "2. Tell IT security which file or program was opened and when. "
+            "3. Run a full scan and remove any remote-access tool that was installed. "
+            "4. Reset the user's passwords from a clean device and watch for spread to other computers.",
+            ["T1204 - User Execution", "T1219 - Remote Access Software"],
+        ),
+        (
+            "Ransomware",
+            "Ransomware",
+            "1. Isolate affected systems and shared drives at once; keep them powered on for evidence. "
+            "2. Start the major-incident plan and switch clinical work to downtime procedures. "
+            "3. Protect backups: disconnect them and check they are clean before restoring. "
+            "4. Don't pay or reply to the attackers; report to the police and the BSI (NIS2) and inform "
+            "the data protection officer.",
+            ["T1486 - Data Encrypted for Impact"],
+        ),
+        (
+            "Lost or stolen device",
+            "Device",
+            "1. Report it to IT security immediately with when and where it was last seen. "
+            "2. Lock or wipe the device remotely and sign it out of email and apps. "
+            "3. Reset the passwords used on it. "
+            "4. Check whether it held unencrypted patient data; if so, tell the data protection officer "
+            "(possible GDPR breach, 72 hours).",
+            ["T1078 - Valid Accounts"],
+        ),
+        (
+            "Data sent to the wrong person",
+            "Data leak",
+            "1. Ask the recipient to delete it and confirm in writing; recall the email if possible. "
+            "2. Record what data was sent, to whom and when. "
+            "3. Tell the data protection officer the same day: a breach may need reporting within 72 hours "
+            "(GDPR Art. 33). "
+            "4. Inform the affected people if the risk to them is high, and fix the cause (address book, CC).",
+            ["T1567 - Exfiltration Over Web Service"],
+        ),
     ]
     created = 0
     with SessionLocal() as session:
@@ -1027,6 +1066,13 @@ PLAYBOOK_WHEN_TO_USE = {
                   "mfa 2fa sign signin session sessions token stolen entered typed gave",
     "Payment": "payment invoice invoices iban bank account number transfer wire money paid pay "
                "supplier finance fraud ceo director boss",
+    "Malware": "malware virus antivirus macro macros enabled opened attachment file download downloaded "
+               "program exe installed install software remote access infected trojan scan",
+    "Ransomware": "ransomware ransom encrypted encrypt locked unlock files bitcoin demand demanding "
+                  "extortion publish leak threaten servers backup",
+    "Device": "lost stolen missing laptop phone tablet device usb stick left forgot find wipe",
+    "Data leak": "wrong recipient wrong person sent emailed faxed posted shared outside address patient "
+                 "records data letter cc bcc gdpr breach privacy salaries spreadsheet",
 }
 STOPWORDS = set(
     "a an the and or of to in on at for from by with is are was were be been it its this that "

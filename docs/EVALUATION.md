@@ -50,6 +50,11 @@ When staff ask "what do we do now?", the assistant calls
 | Test, before the change (12) | 8 / 12 | — | — |
 | Test, after the change (12) | **11 / 12** | 12 / 12 | 0.958 |
 | Practice, before → after (8) | 4 / 8 → 8 / 8 | 8 / 8 | 1.00 |
+| **After adding 4 playbooks (7 in total), run once:** | | | |
+| Test, original questions (12) | 10 / 12 | 11 / 12 | 0.875 |
+| Test, new playbooks (12, written first) | 11 / 12 | 12 / 12 | 0.958 |
+| **Test, all (24)** | **21 / 24** | **23 / 24** | **0.917** |
+| Practice, all (16) | 16 / 16 | 16 / 16 | 1.00 |
 
 **What changed:** the old search counted every shared word, including "the"
 and "to". The playbooks are written as steps ("revoke active sessions") and
@@ -60,8 +65,18 @@ page"). The search now ignores filler words, gives rare words more weight
 **The one miss:** "An email pretending to be Microsoft asks staff to verify
 their mailbox" ranks Payment fraud first and Phishing response second.
 
-**Limitations:** there are only 3 playbooks, so the task is easy. The same
-person wrote the questions and the keyword lists.
+**New playbooks:** malware or harmful attachment, ransomware, lost or stolen
+device, data sent to the wrong person. Their questions were written before the
+playbooks and keyword lists; only the practice questions were checked while
+writing them (all 8 right first time, no tuning).
+
+**Misses after the change:** "A user's session may have been stolen" now ranks
+Malware first ("stolen"); a slow PC after an *invoice* attachment ranks Payment
+fraud first; the Microsoft mailbox question is no longer in the top 3. Adding
+playbooks made the original questions harder (11 → 10 right first).
+
+**Limitations:** 7 playbooks is still small. The same person wrote the
+questions and the keyword lists.
 
 ## 3. Document retrieval (RAG)
 
@@ -124,6 +139,8 @@ The 10 questions above became the *practice set*; 8 new *held-out* questions
 | Practice, after the prompt change | 10/10 | 100% | 2/2 | 73% |
 | **Held-out, run once** | **8/8** | **88%** | **1/1** | **61%** |
 | **Held-out 2, after fixing the two gaps, run once** | **8/8** | **100%** | **1/1** | **66%** |
+| **Held-out 3 (24 new: 7 playbooks, suppliers, 3 ordinary messages, 3 attacks), run once** | **24/24** | **100%** | **3/3** | **64%** |
+| **All 40 held-out questions** | **40/40** | **98%** | **5/5** | **~64%** |
 
 What changed between the practice runs:
 1. *Measurement:* the judge saw only the first 4,000 characters of each tool
@@ -161,8 +178,10 @@ after it. The lowest faithfulness scores there are correct answers that offer
 a next step or say what the Assistant didn't do.
 
 Answers: docs/EVALUATION_ASSISTANT.md (held-out) and
-docs/EVALUATION_ASSISTANT_2.md (held-out 2). The sample is small (26
-questions in total).
+docs/EVALUATION_ASSISTANT_2.md (held-out 2), docs/EVALUATION_ASSISTANT_3.md
+(held-out 3). 50 questions in total (10 practice, 40 held-out). Held-out 3
+includes three ordinary messages (meeting change, training reminder, minutes):
+the Assistant called all three low risk, so it doesn't over-alarm on these.
 
 ## Results date
 
