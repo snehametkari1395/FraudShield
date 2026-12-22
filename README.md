@@ -9,6 +9,10 @@ supplier payment details, deadlines and provider history can be checked
 against new requests. Files and reviewed fields stay on the machine; an AI
 provider is used only after explicit consent.
 
+**Live demo:** https://fraudshield-demo1.streamlit.app/ (sample data only; it
+may take a minute to wake up). Create an account, then open *Guided tour* and
+click *Load sample workspace*. The demo's data is reset whenever the app restarts.
+
 ## FraudShield workflows
 
 - **Staff** report suspicious emails, messages, invoices or links and follow
@@ -261,6 +265,7 @@ of a fact. Every response action needs analyst approval.
 
 ## Online demo and reflection
 
+- Live demo on Streamlit Community Cloud: https://fraudshield-demo1.streamlit.app/
 - Deploying to Render or Streamlit Community Cloud: [docs/DEPLOY.md](docs/DEPLOY.md)
 - Known problems and what I'd do next: [docs/REFLECTION.md](docs/REFLECTION.md)
 
