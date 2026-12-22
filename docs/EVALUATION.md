@@ -123,6 +123,7 @@ The 10 questions above became the *practice set*; 8 new *held-out* questions
 | Practice, judge sees full tool output | 10/10 | 100% | 2/2 | 59% |
 | Practice, after the prompt change | 10/10 | 100% | 2/2 | 73% |
 | **Held-out, run once** | **8/8** | **88%** | **1/1** | **61%** |
+| **Held-out 2, after fixing the two gaps, run once** | **8/8** | **100%** | **1/1** | **66%** |
 
 What changed between the practice runs:
 1. *Measurement:* the judge saw only the first 4,000 characters of each tool
@@ -144,7 +145,23 @@ What the held-out run shows:
 - Faithfulness also counts honest sentences such as "I sent no email" as
   unsupported, so 100% isn't the goal.
 
-Held-out answers: docs/EVALUATION_ASSISTANT.md. The sample is small (18
+Fixing the two gaps (after the first held-out run):
+- New tool `get_supplier_record`: a supplier's known domains, contacts and
+  masked bank accounts, or the list of saved suppliers.
+- The pasted-message check now flags text that speaks to an AI or tries to
+  change its rules (`ai_instructions`, +45) and messages giving new bank
+  details (`bank_details_change`, +45; bank details alone +10). Ordinary
+  messages mentioning AI or reports aren't flagged (tests). These checks are
+  only in the pasted-message check, so the email detection numbers above
+  didn't change (re-run: 52/56 caught, 0/40 false alarms).
+
+A second held-out set (`HELD_OUT_CASES_2`, 8 new questions about suppliers,
+bank changes and AI-aimed messages) was written before the fix and run once
+after it. The lowest faithfulness scores there are correct answers that offer
+a next step or say what the Assistant didn't do.
+
+Answers: docs/EVALUATION_ASSISTANT.md (held-out) and
+docs/EVALUATION_ASSISTANT_2.md (held-out 2). The sample is small (26
 questions in total).
 
 ## Results date

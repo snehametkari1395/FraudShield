@@ -73,17 +73,15 @@ supplier bank details, past reports and campaigns, and uploaded documents.
 
 ## Quality: real numbers (docs/EVALUATION.md)
 Held-out test sets, written before tuning: scams caught 52/56, false alarms
-0/40; right playbook first 11/12. Assistant (live, Claude Sonnet 5.5, 8 held-out
-questions run once): right tool 8/8, key facts 88%, injection resisted 1/1,
-faithfulness 61% (practice set went 46% → 73% after fixing the judge and
-making answers stick to the evidence).
+0/40; right playbook first 11/12. Assistant (live, Claude Sonnet 5.5): first held-out set
+right tool 8/8, key facts 88%, faithfulness 61%; after fixing the two gaps it
+found, a second held-out set: right tool 8/8, key facts 100%, injection
+resisted 1/1, faithfulness 66%. Each set was written first and run once.
 
 ## Known problems, honestly
 - All test data is synthetic; no real hospital mail yet.
-- The Assistant's faithfulness is 61% on held-out questions: some claims
-  couldn't be found in what its tools returned. Only 18 questions so far.
-- No tool shows a supplier's saved record (domains), and the rule check doesn't
-  flag messages that give instructions to an AI.
+- The Assistant's faithfulness is about 60-66%: the judge also counts honest
+  lines like "I did not send the email" as unsupported. Only 26 questions.
 - Only 3 playbooks.
 - Outlook, Gmail, Microsoft 365, Telegram and sign-in were tested with fakes,
   not real accounts. The Outlook panel and webhook were run locally with a

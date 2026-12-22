@@ -47,11 +47,13 @@ from app.services.fraudshield import (
     list_incidents,
     list_security_campaigns,
     list_security_reports,
+    list_suppliers,
     search_playbooks,
 )
 from app.services.threat_classifier import label_for
 from app.services.fraudshield_workflows import (
     get_security_report,
+    mask_iban,
     verify_payment_request,
 )
 
@@ -425,6 +427,35 @@ def verify_supplier_payment(
 
 
 @tool
+def get_supplier_record(supplier_name: str = "") -> str:
+    """Get a supplier's saved record: known email domains, contacts and (masked) bank accounts.
+
+    Leave supplier_name empty to list all saved suppliers. Use it for questions like
+    "which domains does this supplier use?" or "what contact do we have on file?".
+    """
+    suppliers = list_suppliers()
+    if not supplier_name.strip():
+        return json.dumps({"suppliers": [item.name for item in suppliers]}, ensure_ascii=True)
+    wanted = supplier_name.strip().casefold()
+    matches = [item for item in suppliers if wanted in item.name.casefold() or item.name.casefold() in wanted]
+    if not matches:
+        return json.dumps({"supplier": supplier_name, "found": False,
+                           "saved_suppliers": [item.name for item in suppliers]}, ensure_ascii=True)
+    return json.dumps([
+        {
+            "supplier": item.name,
+            "found": True,
+            "known_domains": list(item.known_domains or []),
+            "known_contacts": list(item.known_contacts or []),
+            # Bank accounts are masked: enough to compare, not enough to copy.
+            "known_bank_accounts": [mask_iban(iban) for iban in item.known_ibans or []],
+            "updated_at": item.updated_at.isoformat() if item.updated_at else None,
+        }
+        for item in matches[:3]
+    ], ensure_ascii=True)
+
+
+@tool
 def get_security_priorities() -> str:
     """Get the organisation's security score and what to fix first: the score breakdown and the
     latest Exposure Monitor findings (email spoofing protection, certificates, lookalike domains,
@@ -468,6 +499,7 @@ TOOLS = [
     list_active_campaigns,
     search_response_playbooks,
     verify_supplier_payment,
+    get_supplier_record,
     get_security_priorities,
 ]
 
@@ -481,6 +513,7 @@ TOOL_ACTIVITY = {
     "list_active_campaigns": "checked campaigns",
     "search_response_playbooks": "searched playbooks",
     "verify_supplier_payment": "checked supplier bank details",
+    "get_supplier_record": "read the supplier's saved record",
     "search_documents": "searched supplier documents",
     "get_open_obligations": "checked payment deadlines",
     "get_provider_history": "read provider history",
@@ -499,6 +532,7 @@ TOOL_LABELS = {
     "list_active_campaigns": "Campaigns",
     "search_response_playbooks": "Response playbooks",
     "verify_supplier_payment": "Supplier payment check",
+    "get_supplier_record": "Supplier records",
     "search_documents": "Search supplier documents",
     "get_open_obligations": "Payment deadlines",
     "get_provider_history": "Provider history",

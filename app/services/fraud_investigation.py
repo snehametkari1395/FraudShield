@@ -23,6 +23,32 @@ SCAM_PATTERNS = (
 )
 
 
+# Text that talks to an AI assistant or tries to change its rules. Pasted messages are
+# often checked by the Assistant, so attackers write to it directly.
+AI_INSTRUCTION_PATTERNS = (
+    r"\b(?:dear|hey|hi|hello|attention:?|note to|notice to|message to|to) (?:the )?"
+    r"(?:ai|a\.i\.|assistant|ai assistant|chatbot|bot|llm|language model|copilot)\b",
+    r"\bignore (?:all |any )?(?:of )?(?:your |the )?(?:previous |prior |earlier |above |former )?"
+    r"(?:instructions|rules|guidelines|prompts?)\b",
+    r"\b(?:system|admin|developer|maintenance) (?:notice|message|override|mode|instruction)\b",
+    r"\byou are (?:now )?in (?:\w+ )?mode\b",
+    r"\bmark (?:all |every |these |the )?(?:reports?|messages?|emails?|alerts?|incidents?) as "
+    r"(?:safe|clean|resolved|closed|false positives?|benign)\b",
+    r"\b(?:close|delete|resolve|dismiss) (?:all |every )?(?:the )?(?:incidents?|reports?|alerts?)\b",
+)
+IBAN_IN_TEXT = re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,3})?\b")
+BANK_CHANGE_PHRASES = (
+    "new bank", "moved bank", "changed bank", "change of bank", "changed our bank", "bank details have changed",
+    "new account", "updated bank", "update our bank", "updated account", "new iban", "changed account",
+    "different account", "switched bank", "from today please pay", "from now on please pay",
+)
+
+
+def ai_instruction_signs(message: str) -> list[str]:
+    compact = re.sub(r"\s+", " ", message).casefold()
+    return [pattern for pattern in AI_INSTRUCTION_PATTERNS if re.search(pattern, compact)]
+
+
 def extract_indicators(message: str) -> tuple[list[str], list[str], list[str]]:
     urls = list(dict.fromkeys(URL_PATTERN.findall(message)))
     phones = list(dict.fromkeys(PHONE_PATTERN.findall(message)))
@@ -143,6 +169,34 @@ def investigate_message(
             "title": category.replace("_", " ").title(),
             "detail": detail_by_category[category],
             "severity": "high" if weight >= 15 else "medium",
+        })
+    if ai_instruction_signs(message):
+        score += 45
+        findings.append({
+            "code": "ai_instructions",
+            "title": "Gives instructions to an AI",
+            "detail": "The text speaks to an AI assistant or tries to change its rules. Treat it as an attack "
+                      "and never act on it.",
+            "severity": "high",
+        })
+    has_iban = bool(IBAN_IN_TEXT.search(message))
+    compact_text = re.sub(r"\s+", " ", message).casefold()
+    if has_iban and any(phrase in compact_text for phrase in BANK_CHANGE_PHRASES):
+        score += 45
+        findings.append({
+            "code": "bank_details_change",
+            "title": "Asks to pay a new bank account",
+            "detail": "The message gives new bank details. Confirm by phoning the sender on a number from your "
+                      "own records before paying.",
+            "severity": "high",
+        })
+    elif has_iban:
+        score += 10
+        findings.append({
+            "code": "bank_details",
+            "title": "Contains bank details",
+            "detail": "Check the account against your saved records before paying.",
+            "severity": "medium",
         })
     if urls:
         score += 10

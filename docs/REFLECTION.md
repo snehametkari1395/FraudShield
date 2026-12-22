@@ -67,10 +67,10 @@ finish), and duplicate seeding of the sample data.
 
 ## What I'd do next, in order
 
-1. **Close the gaps the live evaluation found:** add a tool that returns a
-   supplier's saved record, and make the message check flag text that gives
-   instructions to an AI or asks to change bank details. Then grow the
-   held-out set beyond 8 questions and write a new one before re-testing.
+1. **Grow the Assistant evaluation.** The two gaps it found (no supplier-record
+   tool; AI-aimed text and bank changes not flagged) are fixed and re-tested on
+   new questions. Next: 50+ questions, and a faithfulness judge that ignores
+   statements about what the Assistant itself did or didn't do.
 2. **Test on real mail.** One month of anonymised reported emails from a
    partner organisation, labelled by their IT staff.
 3. **Learn from analyst verdicts.** When an analyst overrides a verdict, keep
