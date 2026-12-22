@@ -265,11 +265,12 @@ of a fact. Every response action needs analyst approval.
 
 ## Important current limitations
 
-- **The AI assistant was evaluated on 10 questions only** (Claude Sonnet 5.5 via
-  OpenRouter, 22 Dec 2026): right tool 10/10, key facts 100%, prompt injection
-  resisted 2/2, but faithfulness (Ragas) only 46%: some claims couldn't be
-  traced to the tools' output. See docs/EVALUATION_ASSISTANT.md. Without a key
-  it runs in local mode (document search only).
+- **The AI assistant was evaluated on a small sample** (Claude Sonnet 5.5 via
+  OpenRouter, 22 Dec 2026). On 8 held-out questions: right tool 8/8, key facts
+  88%, prompt injection resisted 1/1, faithfulness (Ragas) 61%. There's no tool
+  for a supplier's saved record, and the rule-based message check doesn't flag
+  text that gives instructions to an AI. See docs/EVALUATION.md §5. Without a
+  key it runs in local mode (document search only).
 - **Reading text from screenshots sends the image to the AI provider** (after
   consent, without EXIF data). QR codes are read locally.
 - **Document search** combines keyword (BM25-style) ranking with simple local

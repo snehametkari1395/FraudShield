@@ -67,9 +67,10 @@ finish), and duplicate seeding of the sample data.
 
 ## What I'd do next, in order
 
-1. **Improve the Assistant's faithfulness** (46% in the first live run):
-   find out which claims the judge couldn't trace, give the judge the full
-   tool output, and add more questions; add LangSmith traces of those runs.
+1. **Close the gaps the live evaluation found:** add a tool that returns a
+   supplier's saved record, and make the message check flag text that gives
+   instructions to an AI or asks to change bank details. Then grow the
+   held-out set beyond 8 questions and write a new one before re-testing.
 2. **Test on real mail.** One month of anonymised reported emails from a
    partner organisation, labelled by their IT staff.
 3. **Learn from analyst verdicts.** When an analyst overrides a verdict, keep

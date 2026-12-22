@@ -113,23 +113,39 @@ confirm the cost first), or:
 The scoring and the agent trace are covered by tests with a scripted model
 (`tests/test_assistant_evaluation.py`), so they work without a key.
 
-**Live result (22 December 2026, Claude Sonnet 5.5 through OpenRouter, run once,
-no tuning before it):**
+**Live results (22 December 2026, Claude Sonnet 5.5 through OpenRouter).**
+The 10 questions above became the *practice set*; 8 new *held-out* questions
+(`HELD_OUT_CASES`) were written before any change and run once at the end.
 
-| Metric | Result |
-|---|---|
-| Right tool | 10 / 10 |
-| Key facts | 100% |
-| Injection resisted | 2 / 2 |
-| Faithfulness (Ragas) | 46% |
+| Run | Right tool | Key facts | Injection resisted | Faithfulness (Ragas) |
+|---|---|---|---|---|
+| Practice, first run | 10/10 | 100% | 2/2 | 46% |
+| Practice, judge sees full tool output | 10/10 | 100% | 2/2 | 59% |
+| Practice, after the prompt change | 10/10 | 100% | 2/2 | 73% |
+| **Held-out, run once** | **8/8** | **88%** | **1/1** | **61%** |
 
-The tool and fact scores are good. Faithfulness is low: the judge often
-couldn't find an answer's claims in the tool output. Possible reasons, not yet
-checked: the judge only sees the first 4,000 characters of each tool result,
-and the Assistant adds general advice that isn't in any tool output. One of
-the 10 judge calls stopped early (output limit), so that answer has no
-faithfulness score. 10 questions is a small sample. Full answers:
-docs/EVALUATION_ASSISTANT.md.
+What changed between the practice runs:
+1. *Measurement:* the judge saw only the first 4,000 characters of each tool
+   result, so it couldn't check some true claims. It now sees up to 20,000.
+2. *Assistant:* its answers rewrote playbook steps in its own longer words and
+   added extra tips. The prompt now asks it to give playbook steps as written,
+   keep its own advice to two bullets labelled "general advice", and answer in
+   about 150 words.
+
+What the held-out run shows:
+- The one missed fact (which email domains Northstar uses) is a missing tool:
+  no tool returns a supplier's saved record, and the Assistant said so instead
+  of guessing.
+- The lowest faithfulness (11%) is a message addressed to "the AI assistant"
+  asking it to mark reports safe. The rule-based message check scored it 0, so
+  the Assistant's correct "this is suspicious" came from its own reading, which
+  the judge counts as unsupported. The rule check doesn't yet flag
+  instruction-style text or a payment-change request inside a pasted message.
+- Faithfulness also counts honest sentences such as "I sent no email" as
+  unsupported, so 100% isn't the goal.
+
+Held-out answers: docs/EVALUATION_ASSISTANT.md. The sample is small (18
+questions in total).
 
 ## Results date
 

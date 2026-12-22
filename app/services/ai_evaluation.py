@@ -192,12 +192,12 @@ def _judge_llm(provider: str):
     if provider == "Anthropic":
         from langchain_anthropic import ChatAnthropic
 
-        return ChatAnthropic(model=ANTHROPIC_CHAT_MODEL, api_key=ANTHROPIC_API_KEY, max_tokens=4096)
+        return ChatAnthropic(model=ANTHROPIC_CHAT_MODEL, api_key=ANTHROPIC_API_KEY, max_tokens=8192)
     from langchain_openai import ChatOpenAI
 
     model_id = openai_model(CHAT_MODEL)
     # Claude through OpenRouter rejects a temperature setting.
-    return ChatOpenAI(model=model_id, **openai_client_options(), max_tokens=4096,
+    return ChatOpenAI(model=model_id, **openai_client_options(), max_tokens=8192,
                       temperature=None if model_id.startswith("anthropic/") else 0)
 
 
