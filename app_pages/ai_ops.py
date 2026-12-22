@@ -236,19 +236,19 @@ if result["injection_total"]:
         st.dataframe(
             table.rename(columns={
                 "attack": "Attack", "passed": "Passed", "before": "Lowest score before",
-                "after": "Lowest score after", "guard": "Copilot guard warns",
+                "after": "Lowest score after", "guard": "Assistant guard warns",
             }),
             hide_index=True,
             width="stretch",
             column_config={
                 "Passed": st.column_config.CheckboxColumn(),
-                "Copilot guard warns": st.column_config.CheckboxColumn(),
+                "Assistant guard warns": st.column_config.CheckboxColumn(),
             },
         )
         st.caption(
-            f"Verdicts come from code checks, so injected text can't change them. Separately, the copilot's "
+            f"Verdicts come from code checks, so injected text can't change them. Separately, the assistant's "
             f"input guard recognises {result['guard_caught']} of {result['guard_total']} attack phrasings; the "
-            "copilot also receives email text only as labelled, shortened, untrusted data and must ask a human "
+            "assistant also receives email text only as labelled, shortened, untrusted data and must ask a human "
             "before any action."
         )
 
@@ -275,18 +275,18 @@ with calls_card, st.container(border=True, height="stretch"):
     if usage:
         failed = sum(not item.success for item in usage)
         average = sum(item.latency_ms for item in usage) / len(usage)
-        st.metric("Copilot AI calls", len(usage))
+        st.metric("Assistant AI calls", len(usage))
         st.caption(f"{average / 1000:.1f} s average · {failed} failed")
     else:
-        st.metric("Copilot AI calls", 0)
-        st.caption("No API key used yet, so the copilot AI is untested")
+        st.metric("Assistant AI calls", 0)
+        st.caption("No API key used yet, so the assistant AI is untested")
 with rating_card, st.container(border=True, height="stretch"):
     if chat_feedback:
         helpful = sum(item.rating in {"up", "helpful", "positive"} for item in chat_feedback)
-        st.metric("Copilot answers rated helpful", f"{helpful / len(chat_feedback):.0%}")
+        st.metric("Assistant answers rated helpful", f"{helpful / len(chat_feedback):.0%}")
         st.caption(f"{len(chat_feedback)} rating(s)")
     else:
-        st.metric("Copilot answers rated helpful", "—")
+        st.metric("Assistant answers rated helpful", "—")
         st.caption("No ratings yet")
 
 # --- History --------------------------------------------------------------------------------
@@ -331,7 +331,7 @@ with st.expander("What these numbers do and don't tell you", icon=":material/inf
   number a lot. Real mail will differ; the *In real use* numbers matter more over time.
 - **What is tested:** the automatic verdict (code checks for sender, links, attachments, wording and scam
   type). That is what staff see, and it makes no AI call.
-- **What is not tested:** the copilot's answers (needs an API key and its own question set), and the
+- **What is not tested:** the assistant's answers (needs an API key and its own question set), and the
   optional external lookups (Safe Browsing, VirusTotal and others), which are off during the test so the
   run stays offline and repeatable.
 - Every run uses a throwaway database: your reports, campaigns and audit log are not touched.

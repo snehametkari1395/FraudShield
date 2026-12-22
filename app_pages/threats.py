@@ -204,14 +204,57 @@ with indicator_tab:
                 except ValueError as error:
                     st.error(str(error))
 with feed_tab:
-    st.caption("External feeds switch on when their key is set in `.env`.")
-    feeds = [
-        ("URLhaus", "URLHAUS_API_KEY"), ("AlienVault OTX", "OTX_API_KEY"), ("AbuseIPDB", "ABUSEIPDB_API_KEY"),
-        ("VirusTotal", "VIRUSTOTAL_API_KEY"), ("Google Safe Browsing", "GOOGLE_SAFE_BROWSING_API_KEY"),
+    from app.services.threat_feeds import feed_status, refresh_feeds
+
+    st.caption(
+        "Public lists of known scam and malware links. Every checked message is compared with them: "
+        "an exact link match, or the same website unless it's a shared site like Google Docs or GitHub."
+    )
+    status = {item["source"]: item for item in feed_status()}
+
+    def local_time(moment):
+        # Stored in UTC (SQLite drops the time zone); show the viewer's local time.
+        if moment is None:
+            return None
+        from datetime import timezone
+
+        return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).astimezone().replace(tzinfo=None)
+
+    public = [
+        ("OpenPhish", "Phishing links, free, no account", True),
+        ("URLhaus", "Malware links, needs a free key in URLHAUS_API_KEY", bool(os.getenv("URLHAUS_API_KEY"))),
     ]
     st.dataframe(
-        [{"Feed": name, "Status": "Connected" if os.getenv(env) else "No key", "Setting": env} for name, env in feeds]
-        + [{"Feed": a.name, "Status": "Connected" if a.enabled else "No key", "Setting": a.detail} for a in adapter_statuses()],
-        hide_index=True,
-        width="stretch",
+        [
+            {
+                "Feed": name, "What": what,
+                "Links loaded": status.get(name, {}).get("entries", 0),
+                "Last update": local_time(status.get(name, {}).get("updated")),
+                "Status": "Loaded" if name in status else ("Ready" if ready else "No key"),
+            }
+            for name, what, ready in public
+        ],
+        hide_index=True, width="stretch",
+        column_config={"Last update": st.column_config.DatetimeColumn(format="D MMM, HH:mm")},
     )
+    if is_analyst and st.button("Update feeds now", icon=":material/sync:"):
+        with st.spinner("Downloading feeds..."):
+            st.session_state.feed_results = refresh_feeds()
+        st.rerun()
+    for item in st.session_state.pop("feed_results", []):
+        if item["ok"]:
+            st.success(f"{item['source']}: {item['entries']} links loaded.", icon=":material/check:")
+        else:
+            st.warning(f"{item['source']}: not updated ({item['detail']}).", icon=":material/warning:")
+    st.caption("With the background worker running, feeds also update every 6 hours.")
+    with st.expander("Other connections (need keys)", icon=":material/key:"):
+        feeds = [
+            ("AlienVault OTX", "OTX_API_KEY"), ("AbuseIPDB", "ABUSEIPDB_API_KEY"),
+            ("VirusTotal", "VIRUSTOTAL_API_KEY"), ("Google Safe Browsing", "GOOGLE_SAFE_BROWSING_API_KEY"),
+        ]
+        st.dataframe(
+            [{"Feed": name, "Status": "Connected" if os.getenv(env) else "No key", "Setting": env} for name, env in feeds]
+            + [{"Feed": a.name, "Status": "Connected" if a.enabled else "No key", "Setting": a.detail} for a in adapter_statuses()],
+            hide_index=True,
+            width="stretch",
+        )

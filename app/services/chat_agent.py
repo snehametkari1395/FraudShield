@@ -54,7 +54,7 @@ from app.services.fraudshield_workflows import (
 )
 
 
-SYSTEM_PROMPT = """You are the FraudShield security copilot, a careful assistant for staff,
+SYSTEM_PROMPT = """You are the FraudShield assistant, careful and practical, for staff,
 finance teams, and security analysts. You help with suspicious messages,
 links, invoices, supplier payment details, saved documents, and deadlines.
 Use the available tools to retrieve evidence before making claims about the user's
@@ -461,7 +461,7 @@ TOOLS = [
     get_security_priorities,
 ]
 
-# Short "what I did" labels shown under each copilot answer.
+# Short "what I did" labels shown under each assistant answer.
 TOOL_ACTIVITY = {
     "get_security_overview": "read the security overview",
     "get_security_priorities": "checked the security score",

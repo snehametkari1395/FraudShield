@@ -44,7 +44,7 @@ def approval_queue() -> None:
 
 
 def users_and_roles(acting_user) -> None:
-    from app.services.auth import ROLES, list_users, update_user_access
+    from app.services.auth import ROLES, list_users, set_user_email, update_user_access
 
     if acting_user.role != "Admin":
         st.warning("Only an Admin can change users and roles.", icon=":material/lock:")
@@ -63,6 +63,8 @@ def users_and_roles(acting_user) -> None:
             "role": st.column_config.SelectboxColumn("Role", options=ROLES, required=True),
             "is_active": st.column_config.CheckboxColumn("Active"),
             "mfa_enabled": st.column_config.CheckboxColumn("MFA", disabled=True),
+            "email": st.column_config.TextColumn(
+                "Sign-in email", help="Work email for 'Sign in with Google/Microsoft'. Leave empty for password only."),
         },
         hide_index=True,
         key="user_admin_editor",
@@ -71,6 +73,11 @@ def users_and_roles(acting_user) -> None:
     if st.button("Save user changes", type="primary", icon=":material/save:"):
         errors = []
         for before, after in zip(users, edited):
+            if (before["email"] or "") != (after["email"] or ""):
+                try:
+                    set_user_email(before["id"], after["email"] or "", acting_user.id)
+                except ValueError as error:
+                    errors.append(f"{before['username']}: {error}")
             if (before["role"], before["is_active"]) != (after["role"], after["is_active"]):
                 try:
                     update_user_access(
@@ -102,6 +109,7 @@ AUDIT_LABELS = {
     "incident_note_added": "Added an incident note", "incident_created_from_report": "Opened an incident",
     "incident_created_from_campaign": "Opened an incident", "verdict_disputed": "Disputed a verdict",
     "reporter_clicked": "Reported a click", "user_access_changed": "Changed user access",
+    "user_email_changed": "Changed a sign-in email",
     "settings_saved": "Changed settings", "phishing_test_status": "Changed a phishing test",
 }
 

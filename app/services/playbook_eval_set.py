@@ -1,4 +1,4 @@
-"""Questions for measuring the copilot's playbook search.
+"""Questions for measuring the assistant's playbook search.
 
 PRACTICE questions may be used while improving the search. TEST questions were
 written before any change and must not be used for tuning: they are only run

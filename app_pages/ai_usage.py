@@ -51,7 +51,7 @@ with st.container(horizontal=True):
     st.metric("Calls this month", f"{summary['calls_this_month']:,}", border=True)
 
 if summary["token_limit_reached"] or summary["cost_limit_reached"]:
-    st.error("A usage limit is reached, so the copilot is paused. Raise it in Developer settings › Limits.",
+    st.error("A usage limit is reached, so the assistant is paused. Raise it in Developer settings › Limits.",
              icon=":material/block:")
 elif (token_limit and summary["tokens_today"] >= 0.8 * token_limit) or (
     cost_limit and summary["cost_this_month"] >= 0.8 * cost_limit
@@ -65,10 +65,10 @@ providers = available_providers()
 copilot_provider = saved["chat_provider"] if saved["chat_provider"] in providers else (providers[0] if providers else "")
 copilot_model = saved["chat_model"] or (default_model_name(copilot_provider) if copilot_provider else "")
 models = [
-    {"Use": "Security copilot (chosen in Settings)", "Model": copilot_model or "No provider connected",
+    {"Use": "Assistant (chosen in Settings)", "Model": copilot_model or "No provider connected",
      "Provider": copilot_provider or "—"},
-    {"Use": "Copilot default · Anthropic", "Model": ANTHROPIC_CHAT_MODEL, "Provider": "Anthropic"},
-    {"Use": "Copilot default · OpenAI", "Model": CHAT_MODEL, "Provider": "OpenAI"},
+    {"Use": "Assistant default · Anthropic", "Model": ANTHROPIC_CHAT_MODEL, "Provider": "Anthropic"},
+    {"Use": "Assistant default · OpenAI", "Model": CHAT_MODEL, "Provider": "OpenAI"},
     {"Use": "Reading images and scans", "Model": VISION_MODEL, "Provider": "OpenAI"},
     {"Use": "Voice input", "Model": VOICE_MODEL, "Provider": "OpenAI"},
     {"Use": "Image generation", "Model": IMAGE_MODEL, "Provider": "OpenAI"},
@@ -90,7 +90,7 @@ days = st.segmented_control("Period", [7, 30, 90], default=30, format_func=lambd
 rows = usage_rows(days, local_models=local_models)
 if not rows:
     st.info(
-        "No AI calls recorded in this period. Usage appears here as soon as someone asks the security copilot.",
+        "No AI calls recorded in this period. Usage appears here as soon as someone asks the assistant.",
         icon=":material/query_stats:",
     )
     st.stop()

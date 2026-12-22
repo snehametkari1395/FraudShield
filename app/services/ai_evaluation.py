@@ -15,7 +15,7 @@ Three layers are reported:
    configured, because they make billed API calls.
 
 The report also includes the security evaluations: the held-out scam
-detection test (96 labelled messages) and the copilot's playbook search
+detection test (96 labelled messages) and the assistant's playbook search
 (practice and held-out test questions).
 """
 
@@ -264,7 +264,7 @@ def _playbook_scores(questions: list[tuple[str, str]]) -> dict[str, Any]:
 
 
 def run_playbook_evaluation() -> dict[str, Any]:
-    """How often the copilot's playbook search returns the right response playbook."""
+    """How often the assistant's playbook search returns the right response playbook."""
     from app.services.fraudshield import seed_playbooks
 
     with isolated_security_database():

@@ -12,6 +12,7 @@ if ROOT not in sys.path:
 from app.db import initialize_database
 from app.config import ORGANISATION_NAME
 from app.services.auth import admin_exists, authenticate_user, list_users, register_user
+from app.ui.sso import account_for_sso, sso_buttons, sso_logout
 
 st.set_page_config(
     page_title="FraudShield",
@@ -45,9 +46,17 @@ if st.session_state.pending_mfa_user is not None:
         st.rerun()
     st.stop()
 
+# Google or Microsoft sign-in: the identity provider has checked the password and MFA.
+if st.session_state.authenticated_user is None:
+    sso_user = account_for_sso()
+    if sso_user is not None:
+        st.session_state.authenticated_user = sso_user
+        st.rerun()
+
 if st.session_state.authenticated_user is None:
     st.title("FraudShield")
     st.caption("Local security operations authentication protects this demo workspace.")
+    sso_buttons()
     sign_in_tab, sign_up_tab = st.tabs(["Sign in", "Create account"])
     with sign_in_tab:
         with st.form("fraudshield_sign_in"):
@@ -121,15 +130,17 @@ if personal:
                               default=True)
     quick_check = make_page("quick_check.py", "Check a message", None,
                             "Paste a strange email or text and get a plain answer.")
+    gmail_page = make_page("gmail_scan.py", "Scan my Gmail", None,
+                           "Check your recent Gmail inbox for scams (read-only).")
     bills_page = make_page("obligations.py", "Bills", None, "Bills and when they are due.")
     upload_page = make_page("upload.py", "Add a bill", None, "Upload a bill or letter.")
     documents_page = make_page("documents.py", "My documents", None, "Bills and letters you saved.")
-    pages = {"": [personal_home, quick_check, bills_page, upload_page, documents_page]}
-    page_links = {"quick_check": quick_check, "bills": bills_page}
+    pages = {"": [personal_home, quick_check, gmail_page, bills_page, upload_page, documents_page]}
+    page_links = {"quick_check": quick_check, "bills": bills_page, "gmail": gmail_page}
     search_index = []
     home_page = personal_home
     menu = {
-        "My day": [(item.title, [item]) for item in (personal_home, quick_check)],
+        "My day": [(item.title, [item]) for item in (personal_home, quick_check, gmail_page)],
         "Bills & papers": [(item.title, [item]) for item in (bills_page, upload_page, documents_page)],
     }
     plain_titles = {}
@@ -159,7 +170,7 @@ else:
                     "Clicked a link, opened a file or typed a password? Get help now."),
         "awareness": ("awareness.py", "Awareness", "Awareness", ":material/school:",
                       "Scam of the week, quizzes and near misses."),
-        "copilot": ("chat.py", "Security copilot", "Security copilot", ":material/forum:",
+        "copilot": ("chat.py", "Assistant", "Assistant", ":material/forum:",
                     "Ask about reports, incidents, campaigns and suppliers."),
         "simulations": ("simulations.py", "Phishing tests", "Phishing tests", ":material/phishing:",
                         "Send harmless practice phishing emails and see results per department."),
@@ -206,8 +217,8 @@ else:
                      "Model, tools, prompt, limits and evaluation."),
         "users": ("admin_users.py", "Users & roles", "Users & roles", ":material/group:",
                   "Who can sign in and what each role can do."),
-        "integrations": ("admin_integrations.py", "Integrations", "Integrations :gray-badge[Soon]",
-                         ":material/extension:", "Gmail, Outlook, Telegram and webhook connections (coming soon)."),
+        "integrations": ("admin_integrations.py", "Integrations", "Integrations",
+                         ":material/extension:", "Outlook and Gmail report buttons, Gmail scan, sign-in and feeds."),
         "audit": ("admin_audit.py", "Audit log", "Audit log", ":material/policy:",
                   "Who did what, and when."),
     }
@@ -239,7 +250,7 @@ else:
             sections["Finance"].append(entry("Incidents", ["incidents"]))
     sections["People"] = [
         entry("Awareness & risk", ["awareness"] + (["departments", "simulations"] if analyst else [])),
-        entry("Copilot", ["copilot"]),
+        entry("Assistant", ["copilot"]),
     ]
     if role == "Admin":
         sections["Admin"] = [
@@ -427,9 +438,10 @@ with st.sidebar:
             notification_bell(user)
         if st.button("", icon=":material/logout:", help="Sign out", type="tertiary"):
             st.session_state.authenticated_user = None
+            sso_logout()
             for key in ("seen_notifications", "workspace", "workspace_choice", "quick_result",
                         "quick_clicked", "quick_open", "quick_steps", "_chat_defaults_loaded", "clicked_page_done",
-                        "global_search_query"):
+                        "global_search_query", "gmail_results", "feed_results"):
                 st.session_state.pop(key, None)
             st.rerun()
 

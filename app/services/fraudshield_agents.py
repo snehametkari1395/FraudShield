@@ -197,28 +197,33 @@ def _links_agent(state: FraudShieldInvestigationState) -> dict:
                          plain="It asks you to scan a QR code, which hides a link.", severe=True, raw={"qr": True})
         return _step("links", "No links found.", False, "No links", plain="There are no links in it.")
     lookalikes = find_lookalike_domains(hosts, _trusted_domains())
+    from app.services.threat_feeds import feed_hits
+
+    listed = feed_hits(urls)
     parts = [f"{len(hosts)} link(s)" + (f" and {len(ips)} IP address(es)" if ips else "")]
+    parts += [f"{defang_url(item['url'])} is on the {item['source']} list" for item in listed[:3]]
     parts += [f"{defang_url(item['domain'])} imitates {item['imitates']}" for item in lookalikes]
     if any(url.casefold().startswith("http://") for url in urls):
         parts.append("unencrypted http link")
     for code in ("sms_link", "link_action"):
         if code in context:
             parts.append(context[code]["detail"].rstrip(".").lower())
-    flagged = bool(lookalikes or ips or "sms_link" in context or "link_action" in context or qr)
+    flagged = bool(listed or lookalikes or ips or "sms_link" in context or "link_action" in context or qr)
     short = (
-        "Lookalike link" if lookalikes else "Raw IP link" if ips else "Link in SMS" if "sms_link" in context
+        "Known bad link" if listed else "Lookalike link" if lookalikes else "Raw IP link" if ips else "Link in SMS" if "sms_link" in context
         else "Unknown site" if "link_action" in context else f"{len(hosts)} link(s)"
     )
     plain = (
-        "A link leads to a fake copy of a real website." if lookalikes
+        "A link is on a public list of known scam websites." if listed
+        else "A link leads to a fake copy of a real website." if lookalikes
         else "A link points to a bare internet address instead of a website name." if ips
         else "A text message with a link: banks and couriers rarely do this." if "sms_link" in context
         else "A link asks you to act on a website we don't know." if "link_action" in context
         else "The links go to websites we know."
     )
     return _step("links", "Found " + "; ".join(parts) + ".", flagged, short, plain=plain,
-                 severe=bool(lookalikes or ips),
-                 raw={"hosts": hosts, "ip_addresses": ips, "lookalikes": lookalikes,
+                 severe=bool(listed or lookalikes or ips),
+                 raw={"hosts": hosts, "ip_addresses": ips, "lookalikes": lookalikes, "feed_hits": listed,
                       "signals": [code for code in ("sms_link", "link_action") if code in context]})
 
 
@@ -365,7 +370,7 @@ AGENT_OF = {
     "spf_failed": "sender", "dkim_failed": "sender", "dmarc_failed": "sender",
     "reply_to_mismatch": "sender", "brand_impersonation": "sender",
     "internal_role_spoof": "sender", "freemail_executive": "sender",
-    "known_malicious_url": "links", "link_action": "links", "sms_link": "links", "qr_request": "links",
+    "known_malicious_url": "links", "public_feed_url": "links", "link_action": "links", "sms_link": "links", "qr_request": "links",
     "dangerous_attachment": "attachments", "archive_attachment": "attachments",
     "urgency": "language", "credential_request": "language", "payment_request": "language",
     "threat": "language", "remote_access_request": "language",

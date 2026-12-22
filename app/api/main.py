@@ -1,11 +1,12 @@
 from datetime import date, datetime
+import hmac
 import os
 import time
 from collections import defaultdict
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from app.config import CHAT_MODEL, IMAGE_MODEL, OPENAI_API_KEY, VISION_MODEL, VOICE_MODEL
 from app.db import initialize_database
@@ -54,6 +55,10 @@ from app.services.fraudshield_simulations import record_simulation_click, traini
 
 app = FastAPI(title="FraudShield API", version="0.1.0")
 
+from app.api.addins import router as addin_router  # noqa: E402  (Outlook/Gmail report buttons)
+
+app.include_router(addin_router)
+
 RATE_LIMITS: dict[str, list[float]] = defaultdict(list)
 
 app.add_middleware(
@@ -80,8 +85,9 @@ async def security_headers(request: Request, call_next):
     ]
     timestamps.append(now)
     RATE_LIMITS[client] = timestamps
+    # Exceptions raised in middleware never reach FastAPI's handlers, so answer directly.
     if len(timestamps) > 120:
-        raise HTTPException(status_code=429, detail="Too many requests.")
+        return JSONResponse(status_code=429, content={"detail": "Too many requests."})
     from app.config import _env
 
     configured_key = _env("FRAUDSHIELD_API_KEY")
@@ -90,12 +96,17 @@ async def security_headers(request: Request, call_next):
         and request.method in {"POST", "PUT", "PATCH", "DELETE"}
         and request.url.path not in {"/docs", "/openapi.json"}
         # X-Sentinel-API-Key is the header's name before the FraudShield rename.
-        and (request.headers.get("X-FraudShield-API-Key") or request.headers.get("X-Sentinel-API-Key")) != configured_key
+        and not hmac.compare_digest(
+            (request.headers.get("X-FraudShield-API-Key") or request.headers.get("X-Sentinel-API-Key") or "").encode(),
+            configured_key.encode(),
+        )
     ):
-        raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+        return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key."})
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
+    # The Outlook add-in's task pane is shown in a frame by Outlook; its CSP lists the allowed sites.
+    if not request.url.path.startswith("/addin/outlook/"):
+        response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     if "Content-Security-Policy" not in response.headers:
         response.headers["Content-Security-Policy"] = "default-src 'self'"

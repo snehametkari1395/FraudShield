@@ -1,4 +1,4 @@
-"""Copilot settings shared by the Settings page and the chat page."""
+"""Assistant settings shared by the Settings page and the chat page."""
 
 import streamlit as st
 
@@ -12,7 +12,7 @@ SESSION_KEYS = (
 
 
 def load_chat_defaults() -> None:
-    """Start each session from the organisation's saved copilot settings."""
+    """Start each session from the organisation's saved assistant settings."""
     if st.session_state.get("_chat_defaults_loaded"):
         return
     saved = get_settings()

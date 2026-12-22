@@ -35,6 +35,24 @@ SAFE_EXAMPLES = [
         "body": "The annual fire safety training is due by the end of the month. Book a slot through the intranet training calendar.",
         "why": "No urgency or threats, no link to click, and it refers to a system you already know.",
     },
+    {
+        "subject": "Lab results ready for ward 3",
+        "sender": "Laboratory <lab@your-hospital.example>",
+        "body": "The results for this morning's samples are in the lab system. Please review them there as usual.",
+        "why": "It comes from the hospital's own domain and sends you to the system you always use, not to a link.",
+    },
+    {
+        "subject": "Your parcel was delivered",
+        "sender": "Courier notifications",
+        "body": "Your parcel was delivered to the post room at 10:42. No action needed.",
+        "why": "It only tells you something, asks for no payment or details, and has no link.",
+    },
+    {
+        "subject": "Car park B closed on Saturday",
+        "sender": "Facilities <facilities@your-hospital.example>",
+        "body": "Car park B is closed this Saturday for resurfacing. Please use car park C.",
+        "why": "A plain notice from a known team: no urgency, no request, no link.",
+    },
 ]
 
 ACTION_QUESTIONS = [
@@ -77,6 +95,86 @@ ACTION_QUESTIONS = [
         ],
         "answer": 1,
         "explanation": "QR codes hide where they lead. Going to the official website yourself avoids fake payment pages.",
+    },
+    {
+        "prompt": "Your phone keeps showing sign-in approval requests you didn't start. What do you do?",
+        "options": [
+            "Approve one so they stop",
+            "Deny them and tell IT straight away",
+            "Ignore them, they'll stop",
+        ],
+        "answer": 1,
+        "explanation": "Someone has your password and hopes you'll approve by mistake. Deny, then IT can reset your password.",
+    },
+    {
+        "prompt": "A caller says they're from IT and asks for the code your authenticator app shows. What do you do?",
+        "options": [
+            "Read it out, they're from IT",
+            "Hang up and call IT on the number you know",
+            "Give it if they know your name",
+        ],
+        "answer": 1,
+        "explanation": "Real IT staff never ask for your codes. The code lets the caller sign in as you.",
+    },
+    {
+        "prompt": "An email from \"HR\" asks you to open an attached Excel file and \"enable content\". What's safest?",
+        "options": [
+            "Enable content to read it",
+            "Don't enable it; check with HR another way",
+            "Forward it to colleagues to check",
+        ],
+        "answer": 1,
+        "explanation": "\"Enable content\" runs macros, a common way to install malware. Ask HR through a channel you trust.",
+    },
+    {
+        "prompt": "A patient's relative emails asking for test results and says it's urgent. What do you do?",
+        "options": [
+            "Send the results by email",
+            "Follow the hospital's identity checks before sharing anything",
+            "Send only a summary",
+        ],
+        "answer": 1,
+        "explanation": "Scammers pose as relatives to get patient data. Identity checks protect the patient.",
+    },
+    {
+        "prompt": "A text says your bank card is blocked and gives a link to unblock it. What do you do?",
+        "options": [
+            "Tap the link",
+            "Open your bank's app or call the number on your card",
+            "Reply STOP",
+        ],
+        "answer": 1,
+        "explanation": "Banks don't unblock cards through texted links. Use the app or the number you already have.",
+    },
+    {
+        "prompt": "You find a USB stick labelled \"Salaries 2027\" in the car park. What do you do?",
+        "options": [
+            "Plug it in to find the owner",
+            "Hand it to IT without plugging it in",
+            "Throw it away",
+        ],
+        "answer": 1,
+        "explanation": "Dropped USB sticks are a known trick to run malware. IT can check it safely.",
+    },
+    {
+        "prompt": "An email says your mailbox is full and you must sign in to get more space. What's the warning sign?",
+        "options": [
+            "It mentions your mailbox",
+            "It asks you to sign in through a link in the email",
+            "It has a logo",
+        ],
+        "answer": 1,
+        "explanation": "Signing in through an emailed link is how passwords get stolen. Go to the portal you normally use.",
+    },
+    {
+        "prompt": "Someone you don't know walks behind you through a staff-only door. What's best?",
+        "options": [
+            "Let it go, they look busy",
+            "Politely ask who they're visiting or point them to reception",
+            "Hold the door for them",
+        ],
+        "answer": 1,
+        "explanation": "\"Tailgating\" gets people into secure areas. A friendly question is enough.",
     },
 ]
 
@@ -174,7 +272,15 @@ def build_quiz(seed: int, length: int = 5) -> list[dict]:
         })
     actions = ACTION_QUESTIONS[:]
     rng.shuffle(actions)
-    questions.extend(actions[: max(1, length - len(questions))])
+    for action in actions[: max(1, length - len(questions))]:
+        # Shuffle the answers too, so the right one isn't always in the same place.
+        order = list(range(len(action["options"])))
+        rng.shuffle(order)
+        questions.append({
+            **action,
+            "options": [action["options"][i] for i in order],
+            "answer": order.index(action["answer"]),
+        })
     return questions[:length]
 
 

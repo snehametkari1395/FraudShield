@@ -1,4 +1,4 @@
-"""The copilot's playbook search must keep finding the right playbook."""
+"""The assistant's playbook search must keep finding the right playbook."""
 
 import unittest
 

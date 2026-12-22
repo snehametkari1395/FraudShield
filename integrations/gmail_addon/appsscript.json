@@ -1,0 +1,26 @@
+{
+  "timeZone": "Europe/Berlin",
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/gmail.addons.execute",
+    "https://www.googleapis.com/auth/gmail.addons.current.message.readonly",
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/userinfo.email"
+  ],
+  "urlFetchWhitelist": [
+    "https://YOUR-FRAUDSHIELD-SERVER.example/"
+  ],
+  "addOns": {
+    "common": {
+      "name": "FraudShield",
+      "logoUrl": "https://YOUR-FRAUDSHIELD-SERVER.example/addin/outlook/icon-128.png",
+      "layoutProperties": { "primaryColor": "#0f766e" }
+    },
+    "gmail": {
+      "contextualTriggers": [
+        { "unconditional": {}, "onTriggerFunction": "onGmailMessageOpen" }
+      ]
+    }
+  }
+}

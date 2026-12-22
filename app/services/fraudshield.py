@@ -322,6 +322,26 @@ def analyze_security_report(
                     "severity": "high",
                 })
 
+    # Public feeds (OpenPhish, URLhaus): one finding per link, strongest match first.
+    from app.services.threat_feeds import feed_hits
+
+    flagged = {item["detail"].split(" ", 1)[0] for item in indicators if item["code"] == "known_malicious_url"}
+    reported = set()
+    for hit in sorted(feed_hits(urls), key=lambda h: h["match"] != "link"):
+        if hit["url"] in reported or defang_url(hit["url"]) in flagged:
+            continue
+        reported.add(hit["url"])
+        points = 60 if hit["match"] == "link" else 40
+        score += points
+        where = "This exact link" if hit["match"] == "link" else "This link's website"
+        indicators.append({
+            "points": points,
+            "code": "public_feed_url",
+            "title": "Listed in a public threat feed",
+            "detail": f"{where} ({defang_url(hit['url'])}) is on the {hit['source']} {hit['threat']} list.",
+            "severity": "high",
+        })
+
     with SessionLocal() as session:
         supplier_domains = [
             domain

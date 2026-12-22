@@ -146,6 +146,7 @@ def list_users() -> list[dict]:
                 "role": record.role,
                 "is_active": record.is_active,
                 "mfa_enabled": record.mfa_enabled,
+                "email": record.email or "",
             }
             for record in session.scalars(
                 select(UserRecord).order_by(UserRecord.username)
@@ -205,3 +206,45 @@ if __name__ == "__main__":
         print(f"{target} is now {new_role}.")
     else:
         raise SystemExit("Usage: python -m app.services.auth set-role <username> <role>")
+
+
+EMAIL_PATTERN = __import__("re").compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def find_user_by_email(email: str) -> AuthUser | None:
+    """The active account linked to this email, for Google or Microsoft sign-in."""
+    email = (email or "").strip().casefold()
+    if not EMAIL_PATTERN.match(email):
+        return None
+    with SessionLocal() as session:
+        records = session.scalars(
+            select(UserRecord).where(UserRecord.email == email, UserRecord.is_active.is_(True))
+        ).all()
+        if len(records) != 1:  # none, or ambiguous: never guess which account
+            return None
+        record = records[0]
+        return AuthUser(id=record.id, username=record.username, display_name=record.display_name,
+                        role=record.role, mfa_enabled=record.mfa_enabled)
+
+
+def set_user_email(user_id: int, email: str, acting_user_id: int | None = None) -> None:
+    """Link a work email to an account (empty to unlink). Each email belongs to one account."""
+    email = (email or "").strip().casefold()
+    if email and not EMAIL_PATTERN.match(email):
+        raise ValueError("That doesn't look like an email address.")
+    with SessionLocal() as session:
+        record = session.get(UserRecord, user_id)
+        if record is None:
+            raise ValueError("User no longer exists.")
+        if email and session.scalar(select(UserRecord.id).where(UserRecord.email == email, UserRecord.id != user_id)):
+            raise ValueError("Another account already uses that email.")
+        before = record.email or ""
+        record.email = email
+        target = record.username
+        actor = session.get(UserRecord, acting_user_id).username if acting_user_id else ""
+        session.commit()
+    if before != email:
+        from app.services.documents import add_audit_entry
+
+        add_audit_entry("user_email_changed", "user", user_id, f"{target}: sign-in email {'set' if email else 'removed'}",
+                        actor=actor)

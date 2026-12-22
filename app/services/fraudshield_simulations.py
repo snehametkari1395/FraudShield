@@ -93,6 +93,71 @@ SIMULATION_TEMPLATES: dict[str, dict] = {
             "The link goes to an unknown domain, not the courier's real website.",
         ],
     },
+    "boss_gift_cards": {
+        "label": "Boss asks for gift cards (CEO fraud)",
+        "sender": "Dr. Weber <director.weber.office@freemail-mailbox.example>",
+        "subject": "Quick favour, {name}",
+        "body": (
+            "Hi {name},\n\n"
+            "I'm stuck in meetings all day and need a favour. Can you buy five 100 EUR "
+            "gift cards for a staff thank-you? Keep it between us for now, it's a surprise.\n\n"
+            "Details of which cards to buy are here: {link}\n\n"
+            "Thanks, Dr. Weber"
+        ),
+        "red_flags": [
+            "A senior person writing from a private freemail address, not the work one.",
+            "Secrecy (\"keep it between us\") and gift cards are classic boss-fraud signs.",
+            "Check any unusual request in person or by phone before doing anything.",
+        ],
+    },
+    "mailbox_full": {
+        "label": "Mailbox full, sign in for more space",
+        "sender": "Mail Administrator <postmaster@mail-quota-center.example>",
+        "subject": "Your mailbox is 99% full",
+        "body": (
+            "Dear {name},\n\n"
+            "Your mailbox has reached its limit and new emails, including patient "
+            "messages, will be rejected. Sign in to increase your storage for free:\n\n{link}\n\n"
+            "Mail Administrator"
+        ),
+        "red_flags": [
+            "\"Mail Administrator\" from an outside domain, not your IT team.",
+            "It tries to scare you about losing important messages.",
+            "Never sign in through a link in an email; use the portal you normally use.",
+        ],
+    },
+    "hr_salary_update": {
+        "label": "Salary update from HR (fake document)",
+        "sender": "HR Department <hr-payroll@staff-portal-docs.example>",
+        "subject": "Confidential: 2027 salary adjustment for {name}",
+        "body": (
+            "Hello {name},\n\n"
+            "Your salary adjustment letter for 2027 is ready. Please review and sign it "
+            "by Friday:\n\n{link}\n\n"
+            "HR Department"
+        ),
+        "red_flags": [
+            "Money and \"confidential\" in the subject make you curious and hurried.",
+            "HR letters come through the HR system you know, not an outside link.",
+            "The sender domain isn't your organisation's.",
+        ],
+    },
+    "voicemail": {
+        "label": "New voicemail (fake audio message)",
+        "sender": "Voice Mail <voicemail@cloud-phone-notify.example>",
+        "subject": "You have 1 new voicemail (0:42)",
+        "body": (
+            "Hello {name},\n\n"
+            "You received a new voicemail from an external number.\n\n"
+            "Listen to message: {link}\n\n"
+            "This message will be deleted in 24 hours."
+        ),
+        "red_flags": [
+            "Voicemail by email from a service your hospital doesn't use.",
+            "A deadline (\"deleted in 24 hours\") to rush you.",
+            "Listening shouldn't require clicking an unknown link or signing in.",
+        ],
+    },
 }
 
 

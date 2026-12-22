@@ -252,10 +252,10 @@ with st.expander(f"Why the security score is {security['score']}", icon=":materi
         marker = f":red[−{part['lost']}]" if part["lost"] else ":green[✓]"
         st.markdown(f"{marker} **{part['area']}:** {part['reason']} :gray[({part['page']})]")
 
-# --- Copilot shortcuts ------------------------------------------------------------------------
+# --- Assistant shortcuts ------------------------------------------------------------------------
 with st.container(border=True, horizontal=True, vertical_alignment="center"):
     with st.container(gap=None, width="stretch"):
-        st.markdown("**Ask the copilot**")
+        st.markdown("**Ask the assistant**")
         st.caption("Answers from your threat data, playbooks and policies.")
     for question in ("What should I fix first this week?", "Summarise today's attacks", "Which departments were targeted most?"):
         if st.button(question, key=f"ask_{question}") and "copilot" in links:

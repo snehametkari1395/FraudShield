@@ -27,7 +27,7 @@ provider is used only after explicit consent.
   `FRAUDSHIELD_PUBLIC_URL` to an address staff can reach.
 - **Finance** checks a payment request (supplier, IBAN, sender, amount) against
   supplier records and saved supplier documents before paying.
-- **The security copilot** can summarise the workspace, list and explain
+- **The assistant** can summarise the workspace, list and explain
   reports, incidents and campaigns, search response playbooks, and verify
   supplier payments. Reported message text is treated as untrusted evidence.
 - **Admins** manage users and roles. The first account becomes Admin; later
@@ -64,7 +64,18 @@ provider is used only after explicit consent.
   phishing-test rates for groups under 3 people are hidden
 - Audit log records who did each action (approvals, status changes, role
   changes, settings), with filters and CSV export
-- Integrations page: Gmail/Outlook add-in, Telegram bot and webhook, marked "Coming soon"
+- "Report scam" buttons for Outlook (add-in) and Gmail (Apps Script add-on):
+  staff report the open email and get a plain answer in a side panel
+- Scan my Gmail (personal mode): checks your recent inbox, read-only; no email
+  text is sent to an AI and results stay personal
+- Sign in with Google or Microsoft; an Admin links each work email to an
+  account, and unknown emails are refused
+- Public threat feeds: OpenPhish (free) and URLhaus (free key); links in
+  checked messages are compared with them
+- Training: 12 "what do you do?" quiz questions with shuffled answers, and
+  8 practice phishing emails for phishing tests
+- Telegram bot and webhook are marked "Coming soon". Setup for all of these:
+  [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)
 - Named scam types: password phishing, invoice fraud, CEO fraud, delivery,
   job, tech-support, prize, extortion, tax/government, bank, QR-code and
   malware scams, each with plain advice for staff
@@ -120,7 +131,7 @@ provider is used only after explicit consent.
   quiz scores; never per person) and near-miss explanations
 - Phishing tests with a training page and per-department results
 
-**AI copilot**
+**AI assistant**
 - LangGraph agent (OpenAI or Anthropic) with 15 tools over reports,
   incidents, campaigns, playbooks, supplier checks, the security score and
   exposure findings ("what should we fix first?"), and documents
@@ -162,10 +173,10 @@ provider is used only after explicit consent.
   recorded on screen only; nothing is sent
 - Light and dark mode (Settings menu, top right)
 - Settings: model provider (OpenAI, Claude or a local OpenAI-compatible model
-  such as Ollama), temperature, max tokens, a switch per copilot tool, the
+  such as Ollama), temperature, max tokens, a switch per assistant tool, the
   system prompt, daily token and monthly cost limits, usage, evaluation,
   audit, users and roles
-- Copilot answers show which tools were used and which playbooks were cited
+- Assistant answers show which tools were used and which playbooks were cited
 - AI Ops page: runs a labelled test set of 96 hand-written messages (56 scams
   across all 12 types, 40 normal hospital emails and texts, 24 of them in
   German) plus 16 prompt-injection tests, or a separate 80-message practice
@@ -173,7 +184,7 @@ provider is used only after explicit consent.
   improving the rules through the real detector in a throwaway database,
   and shows catch rate, false alarms, precision, results per scam type, every
   mistake, and run history. Also shows real-use signals: analyst agreement,
-  staff disagreements, copilot calls and ratings
+  staff disagreements, assistant calls and ratings
 - Retrieval evaluation (hit rate, MRR, Ragas metrics)
 - FastAPI API, encrypted backup and restore, data retention setting,
   Docker Compose with PostgreSQL, Redis and Celery workers
@@ -205,14 +216,19 @@ of a fact. Every response action needs analyst approval.
 
 ## Important current limitations
 
-- **The AI copilot has not been tested against a live API key yet.** Without a
+- **The AI assistant has not been tested against a live API key yet.** Without a
   key it runs in local mode (document search only).
 - **Document search** combines keyword (BM25-style) ranking with simple local
   vectors, not model embeddings.
-- **No live mailbox connection.** Staff paste or upload emails; the Gmail and
-  Microsoft 365 connectors are configuration placeholders.
-- **External threat lookups need API keys.** Without them, checks are local
-  only.
+- **No organisation-wide mailbox scanning.** Staff report with the Outlook or
+  Gmail button, or paste/upload; personal mode can scan your own Gmail
+  (read-only). Scanning every staff mailbox would need Microsoft 365 or Google
+  Workspace admin rights.
+- **Integrations are tested with fakes, not real accounts.** The Outlook
+  add-in, Gmail add-on, Gmail scan and Google/Microsoft sign-in need your own
+  accounts and keys (docs/INTEGRATIONS.md).
+- **Most external threat lookups need API keys.** OpenPhish works without
+  one; URLhaus and the others need free or paid keys.
 - **Phishing tests don't send email.** FraudShield prepares the messages; they
   are sent from the organisation's own mail system.
 - **NIS2:** the report is a draft. Whether an incident must be reported, and
@@ -243,7 +259,7 @@ py -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` to `.env` to enable the AI copilot
+Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` to `.env` to enable the AI assistant
 and document extraction. Everything else works without a key. Start the UI:
 
 ```powershell
@@ -305,7 +321,7 @@ Model IDs are configurable in `.env`:
   and `LOCAL_CHAT_MODEL=llama3.1` add a "Local" provider that needs no key
 
 Only providers with an API key (or a local URL) are offered. Token and cost
-limits are set under Settings → Limits; the copilot stops before calling a
+limits are set under Settings → Limits; the assistant stops before calling a
 model once a limit is reached. Temperature applies to OpenAI only,
 because current Claude models do not accept sampling parameters. Claude requests
 enable server-side refusal fallbacks. Model availability depends on your API
@@ -316,16 +332,16 @@ account.
 | Level | Task | Where |
 |---|---|---|
 | Easy | LLM critique (usability, security, prompts) | [docs/CRITIQUE.md](docs/CRITIQUE.md) |
-| Easy | Agent personality | Copilot → Chat preferences → Response style |
-| Easy | Choose from a list of LLMs | Copilot → Chat preferences → AI model; System settings → Models |
+| Easy | Agent personality | Assistant → Chat preferences → Response style |
+| Easy | Choose from a list of LLMs | Assistant → Chat preferences → AI model; System settings → Models |
 | Easy | Model settings (temperature, max tokens) | System settings → Models |
-| Easy | Interactive help | Copilot → Help guide (offline topic matcher, `app/services/help_guide.py`) |
+| Easy | Interactive help | Assistant → Help guide (offline topic matcher, `app/services/help_guide.py`) |
 | Medium | Token usage and cost | Admin → AI usage: per day, model, person and feature, with limits (recorded on every chat call) |
 | Medium | Short/long-term memory | LangGraph checkpointer per thread (PostgreSQL, or SQLite locally); provider history and feedback lessons persist |
 | Medium | External-API tool | Google Safe Browsing URL reputation and RDAP domain-age tools |
 | Medium | Authentication and personalisation | Local accounts, roles, TOTP MFA, per-user feedback lessons, response style |
 | Medium | Response rating feedback loop | Helpful / Needs improvement (with comment) under each answer |
-| Medium | 5+ tools with enable/disable UI | 15 tools, toggled in Copilot → Chat tools or System settings → Tools |
+| Medium | 5+ tools with enable/disable UI | 15 tools, toggled in Assistant → Chat tools or System settings → Tools |
 | Medium | Multi-model support | OpenAI and Anthropic (Claude) providers |
 | Medium | Security guards; separate developer settings | Prompt-injection check, upload signature validation, consent gate, human approval for external actions |
 | Hard | Agentic RAG | `search_documents` reports retrieval quality; the agent reformulates and searches again when results are weak |

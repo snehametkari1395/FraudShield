@@ -34,9 +34,9 @@ HELP_TOPICS: tuple[HelpTopic, ...] = (
         "enough history. A risk score is a triage signal, not a fraud verdict.",
     ),
     HelpTopic(
-        "Ask the copilot about my documents",
-        ("chat", "copilot", "ask", "question", "documents", "search", "rag", "sources"),
-        "Open **Security copilot**. Without consent, chat only runs local search and "
+        "Ask the assistant about my documents",
+        ("chat", "assistant", "copilot", "ask", "question", "documents", "search", "rag", "sources"),
+        "Open **Assistant**. Without consent, chat only runs local search and "
         "shows matching excerpts. Tick *Allow relevant local excerpts to be sent* to "
         "let the AI agent search, reason over results and cite file names and pages.",
     ),
@@ -51,20 +51,20 @@ HELP_TOPICS: tuple[HelpTopic, ...] = (
     HelpTopic(
         "Change the response style",
         ("personality", "style", "tone", "friendly", "concise", "formal", "professional"),
-        "In the copilot, open **Chat preferences** and pick *Professional*, *Friendly* "
+        "In the assistant, open **Chat preferences** and pick *Professional*, *Friendly* "
         "or *Concise*. The choice applies to the next answer.",
     ),
     HelpTopic(
-        "Turn copilot tools on or off",
+        "Turn assistant tools on or off",
         ("tool", "tools", "plugin", "plugins", "enable", "disable", "toggle"),
-        "Open **Chat tools** in the copilot (or **System settings → Tools**) and toggle "
+        "Open **Chat tools** in the assistant (or **System settings → Tools**) and toggle "
         "individual tools such as document search, URL reputation or domain age. "
         "Disabled tools are removed from the agent for the next answer.",
     ),
     HelpTopic(
         "Rate an answer",
         ("rate", "rating", "feedback", "helpful", "improve", "thumbs", "learn"),
-        "Under each copilot answer, choose **Helpful** or **Needs improvement** and "
+        "Under each assistant answer, choose **Helpful** or **Needs improvement** and "
         "optionally say what was wrong. Recent poorly rated questions and your comments "
         "are added to the agent's instructions so later answers adapt to them.",
     ),

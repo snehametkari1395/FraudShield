@@ -48,7 +48,7 @@ st.session_state.setdefault("pending_action_approval", None)
 load_chat_defaults()
 
 page_header(
-    "Security copilot",
+    "Assistant",
     "Ask about security reports, incidents, campaigns, supplier payments and documents.",
     ":material/chat:",
 )
@@ -100,7 +100,7 @@ if provider_keys:
 else:
     use_ai = False
     st.info(
-        "No AI model is connected, so the copilot only searches documents locally. An admin can "
+        "No AI model is connected, so the assistant only searches documents locally. An admin can "
         "connect OpenAI, Claude or a local model under Settings.",
         icon=":material/key_off:",
     )

@@ -226,6 +226,8 @@ class UserRecord(Base):
     username: Mapped[str] = mapped_column(String(100), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     display_name: Mapped[str] = mapped_column(String(255), default="")
+    # Work email: links a Google or Microsoft sign-in to this account. Empty = password only.
+    email: Mapped[str] = mapped_column(String(255), default="", index=True)
     role: Mapped[str] = mapped_column(String(40), default="User")
     is_active: Mapped[bool] = mapped_column(default=True)
     mfa_enabled: Mapped[bool] = mapped_column(default=False)
@@ -356,6 +358,22 @@ class SupplierRecord(Base):
     amount_history: Mapped[list[dict[str, str | float]]] = mapped_column(JSON, default=list)
     document_count: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class FeedEntryRecord(Base):
+    """A link from a public phishing or malware feed, refreshed in bulk per source."""
+
+    __tablename__ = "feed_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String(60), index=True)
+    url: Mapped[str] = mapped_column(String(2048))
+    url_key: Mapped[str] = mapped_column(String(64), index=True)  # sha256 of the normalised URL
+    host: Mapped[str] = mapped_column(String(255), index=True)
+    threat: Mapped[str] = mapped_column(String(60), default="phishing")
+    fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
 

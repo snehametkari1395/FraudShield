@@ -57,7 +57,7 @@ from app.services.backup import (
 
 page_header(
     "Settings",
-    "Model, tools, prompt and spending limits for the copilot, kept apart from the everyday screens.",
+    "Model, tools, prompt and spending limits for the assistant, kept apart from the everyday screens.",
     ":material/tune:",
 )
 
@@ -90,7 +90,7 @@ with tabs[0]:
     providers = available_providers()
     if not providers:
         st.info(
-            "No model is connected, so the copilot only searches documents locally. Add "
+            "No model is connected, so the assistant only searches documents locally. Add "
             "`OPENAI_API_KEY` or `ANTHROPIC_API_KEY` to `.env`, or point `LOCAL_LLM_BASE_URL` at a "
             "local server such as Ollama (`http://localhost:11434/v1`).",
             icon=":material/key_off:",
@@ -98,7 +98,7 @@ with tabs[0]:
     choices = providers or ["OpenAI", "Anthropic", "Local"]
     left, right = st.columns(2)
     with left, st.container(border=True):
-        st.subheader("Copilot model", anchor=False)
+        st.subheader("Assistant model", anchor=False)
         provider = st.segmented_control(
             "Provider",
             choices,
@@ -172,7 +172,7 @@ with tabs[0]:
 
 with tabs[1]:
     st.caption(
-        "Tools are the functions the copilot may call. Switched-off tools are not offered to the "
+        "Tools are the functions the assistant may call. Switched-off tools are not offered to the "
         "model at all. Changes apply to the next answer."
     )
     enabled = []
@@ -193,7 +193,7 @@ with tabs[1]:
 
 with tabs[2]:
     st.caption(
-        "The instructions the copilot receives before every conversation. Read-only here; it is "
+        "The instructions the assistant receives before every conversation. Read-only here; it is "
         "kept in code so every change is reviewed."
     )
     prompt = _build_system_prompt(st.session_state.chat_personality, user.username)
@@ -221,10 +221,10 @@ with tabs[3]:
         else:
             st.caption(f"No monthly limit · {summary['calls_this_month']} AI calls")
     if summary["token_limit_reached"] or summary["cost_limit_reached"]:
-        st.error("A limit is reached: the copilot refuses new AI questions until it resets or is raised.")
+        st.error("A limit is reached: the assistant refuses new AI questions until it resets or is raised.")
     with st.form("limits"):
         st.subheader("Limits", anchor=False)
-        st.caption("When a limit is reached the copilot stops before calling the model. 0 means no limit.")
+        st.caption("When a limit is reached the assistant stops before calling the model. 0 means no limit.")
         daily = st.number_input("Tokens per day", 0, 100_000_000, int(saved["daily_token_limit"]), 10_000)
         monthly = st.number_input("Cost per month (USD)", 0.0, 100_000.0, float(saved["monthly_cost_limit_usd"]), 5.0)
         price_in, price_out = saved["default_price_per_million"]
@@ -517,7 +517,7 @@ with tabs[7]:
 with tabs[8]:
     st.subheader("AI evaluation report")
     st.caption(
-        "Measures scam detection on 96 held-out messages, the copilot's playbook search "
+        "Measures scam detection on 96 held-out messages, the assistant's playbook search "
         "and document retrieval. Everything runs on separate test data, never your real data. "
         "With an Anthropic or OpenAI key it can also have the AI answer questions and grade "
         "the answers with Ragas, which makes billed API calls."
@@ -551,7 +551,7 @@ with tabs[8]:
         playbooks = report.get("playbook_search")
         if playbooks:
             test = playbooks["test"]
-            st.markdown(f"**Copilot playbook search** on {test['questions']} held-out questions "
+            st.markdown(f"**Assistant playbook search** on {test['questions']} held-out questions "
                         f"(tuned only on {playbooks['practice']['questions']} practice questions)")
             first, top3, mrr_col = st.columns(3)
             first.metric("Right playbook first", f"{test['hit_at_1']:.0%}")

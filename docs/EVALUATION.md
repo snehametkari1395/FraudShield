@@ -40,9 +40,9 @@ Weakest types: malware attachments (2 of 4 caught) and prize/lottery scams
 (2 of 3). A detection test with live (anonymised) hospital mail is still
 needed before trusting these rates in production.
 
-## 2. Copilot playbook search (held-out test set)
+## 2. Assistant playbook search (held-out test set)
 
-When staff ask "what do we do now?", the copilot calls
+When staff ask "what do we do now?", the assistant calls
 `search_response_playbooks`. Code: `app/services/playbook_eval_set.py`.
 
 | Questions | Right playbook first (Hit@1) | Right playbook in top 3 | MRR |
@@ -65,7 +65,7 @@ person wrote the questions and the keyword lists.
 
 ## 3. Document retrieval (RAG)
 
-The copilot's `search_documents` tool, on the synthetic demo workspace
+The assistant's `search_documents` tool, on the synthetic demo workspace
 (3 documents, 5 questions):
 
 | Metric | Score |

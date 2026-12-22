@@ -11,3 +11,8 @@ paperpilot.db
 paperpilot-checkpoints.sqlite
 paperpilot-chroma/
 sentinel-cache/
+
+# Sign-in secrets (Google/Microsoft), Gmail tokens
+.streamlit/secrets.toml
+gmail-client.json
+fraudshield-gmail/

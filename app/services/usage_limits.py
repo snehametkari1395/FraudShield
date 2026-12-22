@@ -1,4 +1,4 @@
-"""Token and cost limits for the AI copilot, checked before every model call."""
+"""Token and cost limits for the AI assistant, checked before every model call."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -23,7 +23,7 @@ MODEL_PRICES: dict[str, tuple[float, float]] = {
 
 
 class UsageLimitError(RuntimeError):
-    """The copilot hit the organisation's token or cost limit."""
+    """The assistant hit the organisation's token or cost limit."""
 
 
 def price_for(model: str, local_models: set[str] | None = None) -> tuple[float, float]:
@@ -68,12 +68,12 @@ def check_usage_limits(local_models: set[str] | None = None) -> None:
     summary = usage_summary(local_models=local_models)
     if summary["token_limit_reached"]:
         raise UsageLimitError(
-            f"The copilot reached today's limit of {summary['daily_token_limit']:,} tokens. "
+            f"The assistant reached today's limit of {summary['daily_token_limit']:,} tokens. "
             "An admin can raise it under Settings."
         )
     if summary["cost_limit_reached"]:
         raise UsageLimitError(
-            f"The copilot reached this month's cost limit of ${summary['monthly_cost_limit_usd']:.2f}. "
+            f"The assistant reached this month's cost limit of ${summary['monthly_cost_limit_usd']:.2f}. "
             "An admin can raise it under Settings."
         )
 

@@ -10,14 +10,14 @@ until someone verifies them.
 ## How an agent works
 An agent is an AI model plus tools plus a loop. The model reads the question,
 decides whether it needs a tool, calls it, reads the result, and repeats until
-it can answer. *Example:* "Is this IBAN right for MedSupply?" → the copilot
+it can answer. *Example:* "Is this IBAN right for MedSupply?" → the assistant
 calls `verify_supplier_payment` → reads "IBAN does not match" → answers.
 
 ## Agent types in this project
 | Type | Where | Why |
 |---|---|---|
 | Fixed workflow (graph) | Message investigation: 5 checks in parallel, then verdict and campaign | Same steps every time, so it's fast, cheap, testable. No AI call needed |
-| Tool-calling (ReAct) agent | Security copilot, 15 tools | Questions differ, so the AI picks the tools |
+| Tool-calling (ReAct) agent | Assistant, 15 tools | Questions differ, so the AI picks the tools |
 | Human-in-the-loop | `prepare_external_action` pauses with `interrupt()` | Nothing goes out without a person approving |
 | Agentic RAG | `search_documents` rates its own results; the agent searches again if they're weak | Better answers from documents |
 
@@ -62,7 +62,7 @@ Held-out test sets, written before tuning: scams caught 52/56, false alarms
 
 ## Known problems, honestly
 - All test data is synthetic; no real hospital mail yet.
-- The live AI copilot has not been run with a working API key, so answers
+- The live AI assistant has not been run with a working API key, so answers
   graded by AI aren't measured yet.
 - Only 3 playbooks; the integrations (Gmail, Telegram) are still "Coming soon".
 

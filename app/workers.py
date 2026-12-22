@@ -62,19 +62,8 @@ def poll_mailbox() -> dict:
 
 @celery_app.task(name="fraudshield.refresh_threat_feeds")
 def refresh_threat_feeds() -> dict:
-    configured = [
-        name
-        for name, environment in (
-            ("URLhaus", "URLHAUS_API_KEY"),
-            ("OTX", "OTX_API_KEY"),
-            ("AbuseIPDB", "ABUSEIPDB_API_KEY"),
-            ("VirusTotal", "VIRUSTOTAL_API_KEY"),
-        )
-        if os.getenv(environment)
-    ]
-    return {
-        "ran": bool(configured),
-        "feeds": configured,
-        "reason": "" if configured else "No threat-feed credentials configured",
-        "checked_at": datetime.now(timezone.utc).isoformat(),
-    }
+    from app.db import initialize_database
+    from app.services.threat_feeds import refresh_feeds
+
+    initialize_database()
+    return {"feeds": refresh_feeds(), "checked_at": datetime.now(timezone.utc).isoformat()}

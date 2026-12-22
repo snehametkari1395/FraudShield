@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FraudShield</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="taskpane.js"></script>
+  <style>
+    body { font-family: "Segoe UI", system-ui, sans-serif; margin: 0; padding: 16px; color: #1f2328; }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    p { margin: 6px 0; line-height: 1.4; }
+    .muted { color: #59636e; font-size: 13px; }
+    button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #0f766e; cursor: pointer; }
+    .primary { background: #0f766e; color: #fff; width: 100%; font-weight: 600; }
+    .link { background: none; border: none; color: #0f766e; padding: 0; text-decoration: underline; }
+    input { font: inherit; width: 100%; box-sizing: border-box; padding: 7px; margin: 6px 0 10px; }
+    .card { border-radius: 8px; padding: 12px; margin-top: 14px; border: 1px solid #d1d9e0; }
+    .red { background: #fdecec; border-color: #f5b3b3; }
+    .orange { background: #fff4e5; border-color: #f7c98b; }
+    .gray { background: #f3f4f6; }
+    .green { background: #e8f6ee; border-color: #a7dcbd; }
+    .headline { font-size: 17px; font-weight: 700; }
+    ul { margin: 6px 0; padding-left: 18px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>FraudShield</h1>
+  <p class="muted">Not sure about this email? Report it. Nothing is clicked or opened.</p>
+
+  <section id="setup" hidden>
+    <p><strong>One-time setup</strong>: enter the connection key from your IT team.</p>
+    <label for="key">Connection key</label>
+    <input id="key" type="password" autocomplete="off">
+    <button class="primary" id="saveKey">Save</button>
+  </section>
+
+  <section id="main" hidden>
+    <button class="primary" id="report">Report this email</button>
+    <div id="result" class="card" hidden aria-live="polite"></div>
+    <p class="muted" style="margin-top:16px">
+      <button class="link" id="changeKey">Change connection key</button>
+    </p>
+  </section>
+</body>
+</html>
