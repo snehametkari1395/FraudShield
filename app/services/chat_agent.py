@@ -24,6 +24,8 @@ from app.config import (
     LOCAL_CHAT_MODEL_OPTIONS,
     LOCAL_LLM_BASE_URL,
     OPENAI_API_KEY,
+    openai_client_options,
+    openai_model,
 )
 from app.services.usage_limits import check_usage_limits
 from app.services.documents import (
@@ -582,10 +584,12 @@ def _create_chat_model(
         )
     if not OPENAI_API_KEY:
         raise RuntimeError("OPENAI_API_KEY is not configured.")
+    model_id = openai_model(model_name)
     return ChatOpenAI(
-        model=model_name,
-        api_key=OPENAI_API_KEY,
-        temperature=temperature,
+        model=model_id,
+        **openai_client_options(),
+        # Current Claude models (reached through OpenRouter) reject a temperature setting.
+        temperature=None if model_id.startswith("anthropic/") else temperature,
         max_tokens=max_output_tokens,
     )
 

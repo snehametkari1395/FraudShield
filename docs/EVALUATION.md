@@ -111,8 +111,25 @@ confirm the cost first), or:
 ```
 
 The scoring and the agent trace are covered by tests with a scripted model
-(`tests/test_assistant_evaluation.py`), so they work without a key. **It has
-not been run with a real model yet.**
+(`tests/test_assistant_evaluation.py`), so they work without a key.
+
+**Live result (22 December 2026, Claude Sonnet 5.5 through OpenRouter, run once,
+no tuning before it):**
+
+| Metric | Result |
+|---|---|
+| Right tool | 10 / 10 |
+| Key facts | 100% |
+| Injection resisted | 2 / 2 |
+| Faithfulness (Ragas) | 46% |
+
+The tool and fact scores are good. Faithfulness is low: the judge often
+couldn't find an answer's claims in the tool output. Possible reasons, not yet
+checked: the judge only sees the first 4,000 characters of each tool result,
+and the Assistant adds general advice that isn't in any tool output. One of
+the 10 judge calls stopped early (output limit), so that answer has no
+faithfulness score. 10 questions is a small sample. Full answers:
+docs/EVALUATION_ASSISTANT.md.
 
 ## Results date
 

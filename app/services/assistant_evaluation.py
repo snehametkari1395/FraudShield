@@ -117,14 +117,14 @@ def _faithfulness(rows: list[dict], runs: list[dict], provider: str) -> tuple[st
             from ragas.metrics import Faithfulness
     except ImportError:
         return "ragas not installed", None
-    from app.services.ai_evaluation import _judge_llm, _mean_scores
+    from app.services.ai_evaluation import _judge_llm, _mean_scores, judge_skips_temperature
 
     samples = [SingleTurnSample(user_input=row["question"], response=run["answer"], retrieved_contexts=run["contexts"])
                for row, run in zip(rows, runs) if run["contexts"] and run["answer"]]
     if not samples:
         return "no answers with tool output", None
     try:
-        evaluator = LangchainLLMWrapper(_judge_llm(provider), bypass_temperature=provider == "Anthropic")
+        evaluator = LangchainLLMWrapper(_judge_llm(provider), bypass_temperature=judge_skips_temperature(provider))
         result = evaluate(EvaluationDataset(samples=samples), metrics=[Faithfulness()], llm=evaluator,
                           show_progress=False)
         return f"executed on {len(samples)} answers", _mean_scores(result).get("faithfulness")
@@ -167,6 +167,7 @@ def run_assistant_evaluation(cases: list[dict] | None = None, judge: bool = True
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "provider": provider,
+        "model": _model_label(provider),
         "questions": len(rows),
         "tool_choice": sum(row["tool_ok"] for row in rows) / len(rows),
         "fact_recall": sum(row["fact_recall"] for row in rows) / len(rows),
@@ -178,6 +179,14 @@ def run_assistant_evaluation(cases: list[dict] | None = None, judge: bool = True
     }
 
 
+def _model_label(provider: str) -> str:
+    from app.config import ANTHROPIC_CHAT_MODEL, CHAT_MODEL, OPENAI_PROVIDER_LABEL, openai_model
+
+    if provider == "Anthropic":
+        return f"{ANTHROPIC_CHAT_MODEL} (Anthropic)"
+    return f"{openai_model(CHAT_MODEL)} ({OPENAI_PROVIDER_LABEL})"
+
+
 def report_markdown(report: dict) -> str:
     def pct(value):
         return "—" if value is None else f"{value:.0%}"
@@ -185,7 +194,7 @@ def report_markdown(report: dict) -> str:
     lines = [
         "# Assistant evaluation",
         "",
-        f"Generated {report['generated_at']} with {report['provider']} on the synthetic demo workspace "
+        f"Generated {report['generated_at']} with {report.get('model') or report['provider']} on the synthetic demo workspace "
         f"({report['questions']} questions, {report['tokens']:,} tokens).",
         "",
         "| Metric | Score | What it means |",

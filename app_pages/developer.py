@@ -23,6 +23,7 @@ from app.config import (
     LOCAL_CHAT_MODEL_OPTIONS,
     LOCAL_LLM_BASE_URL,
     OPENAI_CHAT_MODEL_OPTIONS,
+    OPENAI_PROVIDER_LABEL,
     IMAGE_MODEL,
     LANGSMITH_API_KEY,
     LANGSMITH_PROJECT,
@@ -88,7 +89,7 @@ PROVIDER_MODELS = {
     "Anthropic": ANTHROPIC_CHAT_MODEL_OPTIONS,
     "Local": LOCAL_CHAT_MODEL_OPTIONS,
 }
-PROVIDER_NAMES = {"OpenAI": "OpenAI", "Anthropic": "Anthropic (Claude)", "Local": "Local model"}
+PROVIDER_NAMES = {"OpenAI": OPENAI_PROVIDER_LABEL, "Anthropic": "Anthropic (Claude)", "Local": "Local model"}
 
 with tabs[0]:
     providers = available_providers()

@@ -46,8 +46,29 @@ def local_path(name: str) -> str:
 
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+# An OpenRouter key (sk-or-...) works too: requests then go to OpenRouter, which
+# passes them to OpenAI. Any other OpenAI-compatible service: set OPENAI_BASE_URL.
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "") or (
+    "https://openrouter.ai/api/v1" if OPENAI_API_KEY.startswith("sk-or-") else ""
+)
+
+
+def openai_model(name: str) -> str:
+    """OpenRouter names OpenAI models "openai/<model>"."""
+    return f"openai/{name}" if "openrouter.ai" in OPENAI_BASE_URL and "/" not in name else name
+
+
+def openai_client_options() -> dict:
+    return {"api_key": OPENAI_API_KEY, **({"base_url": OPENAI_BASE_URL} if OPENAI_BASE_URL else {})}
+
+
+USES_OPENROUTER = "openrouter.ai" in OPENAI_BASE_URL
+# Shown instead of "OpenAI" in model pickers when the key is an OpenRouter key.
+OPENAI_PROVIDER_LABEL = "OpenRouter" if USES_OPENROUTER else "OpenAI"
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-CHAT_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-6.3-astra")
+# OpenRouter can reach many companies' models; Claude is the default there.
+CHAT_MODEL = (os.getenv("OPENROUTER_CHAT_MODEL", "anthropic/claude-sonnet-5.5") if USES_OPENROUTER
+              else os.getenv("OPENAI_CHAT_MODEL", "gpt-6.3-astra"))
 ANTHROPIC_CHAT_MODEL = os.getenv("ANTHROPIC_CHAT_MODEL", "claude-opus-5-5")
 
 
@@ -59,7 +80,9 @@ def _model_list(env_name: str, default_model: str, extras: list[str]) -> list[st
             models.append(item)
     return models
 OPENAI_CHAT_MODEL_OPTIONS = _model_list(
-    "OPENAI_CHAT_MODEL_OPTIONS", CHAT_MODEL, ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"]
+    "OPENROUTER_CHAT_MODEL_OPTIONS" if USES_OPENROUTER else "OPENAI_CHAT_MODEL_OPTIONS", CHAT_MODEL,
+    ["anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5"] if USES_OPENROUTER
+    else ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"],
 )
 ANTHROPIC_CHAT_MODEL_OPTIONS = _model_list(
     "ANTHROPIC_CHAT_MODEL_OPTIONS",
@@ -70,7 +93,8 @@ ANTHROPIC_CHAT_MODEL_OPTIONS = _model_list(
 LOCAL_LLM_BASE_URL = os.getenv("LOCAL_LLM_BASE_URL", "")
 LOCAL_CHAT_MODEL = os.getenv("LOCAL_CHAT_MODEL", "llama3.1")
 LOCAL_CHAT_MODEL_OPTIONS = _model_list("LOCAL_CHAT_MODEL_OPTIONS", LOCAL_CHAT_MODEL, [])
-VISION_MODEL = os.getenv("OPENAI_VISION_MODEL", "gpt-6.3-astra")
+VISION_MODEL = (os.getenv("OPENROUTER_VISION_MODEL", CHAT_MODEL) if USES_OPENROUTER
+                else os.getenv("OPENAI_VISION_MODEL", "gpt-6.3-astra"))
 VOICE_MODEL = os.getenv("OPENAI_VOICE_MODEL", "gpt-live-1.2")
 IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.6-sunburst")
 EMBEDDING_MODEL = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")

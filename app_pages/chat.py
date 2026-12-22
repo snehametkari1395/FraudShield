@@ -12,6 +12,7 @@ from app.config import (
     LOCAL_CHAT_MODEL_OPTIONS,
     OPENAI_API_KEY,
     OPENAI_CHAT_MODEL_OPTIONS,
+    OPENAI_PROVIDER_LABEL,
 )
 from app.services.chat_agent import (
     answer_locally,
@@ -81,7 +82,7 @@ if provider_keys:
             index=model_choices.index(current_choice)
             if current_choice in model_choices
             else 0,
-            format_func=lambda choice: f"{choice[1]} ({choice[0]})",
+            format_func=lambda choice: f"{choice[1]} ({OPENAI_PROVIDER_LABEL if choice[0] == 'OpenAI' else choice[0]})",
             help="Only connected providers are listed. Local models run on this machine.",
         )
         st.session_state.chat_provider = selected_provider

@@ -265,9 +265,11 @@ of a fact. Every response action needs analyst approval.
 
 ## Important current limitations
 
-- **The AI assistant has not been tested against a live API key yet.** Without a
-  key it runs in local mode (document search only). The evaluation for its
-  answers is ready (docs/EVALUATION.md §5) but needs a key to run.
+- **The AI assistant was evaluated on 10 questions only** (Claude Sonnet 5.5 via
+  OpenRouter, 22 Dec 2026): right tool 10/10, key facts 100%, prompt injection
+  resisted 2/2, but faithfulness (Ragas) only 46%: some claims couldn't be
+  traced to the tools' output. See docs/EVALUATION_ASSISTANT.md. Without a key
+  it runs in local mode (document search only).
 - **Reading text from screenshots sends the image to the AI provider** (after
   consent, without EXIF data). QR codes are read locally.
 - **Document search** combines keyword (BM25-style) ranking with simple local

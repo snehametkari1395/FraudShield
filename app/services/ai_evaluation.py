@@ -30,7 +30,8 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.config import ANTHROPIC_API_KEY, ANTHROPIC_CHAT_MODEL, CHAT_MODEL, OPENAI_API_KEY
+from app.config import (ANTHROPIC_API_KEY, ANTHROPIC_CHAT_MODEL, CHAT_MODEL, OPENAI_API_KEY, openai_client_options,
+                        openai_model)
 from app.db import Base
 from app.models import DocumentChunkRecord, DocumentRecord
 from app.services import documents
@@ -194,7 +195,15 @@ def _judge_llm(provider: str):
         return ChatAnthropic(model=ANTHROPIC_CHAT_MODEL, api_key=ANTHROPIC_API_KEY, max_tokens=4096)
     from langchain_openai import ChatOpenAI
 
-    return ChatOpenAI(model=CHAT_MODEL, api_key=OPENAI_API_KEY, temperature=0)
+    model_id = openai_model(CHAT_MODEL)
+    # Claude through OpenRouter rejects a temperature setting.
+    return ChatOpenAI(model=model_id, **openai_client_options(), max_tokens=4096,
+                      temperature=None if model_id.startswith("anthropic/") else 0)
+
+
+def judge_skips_temperature(provider: str) -> bool:
+    """Claude models (directly or through OpenRouter) reject a temperature setting."""
+    return provider == "Anthropic" or openai_model(CHAT_MODEL).startswith("anthropic/")
 
 
 def _ragas_llm_metrics(rows: list[dict[str, Any]]) -> tuple[str, dict[str, float], list[dict[str, str]]]:
@@ -232,7 +241,7 @@ def _ragas_llm_metrics(rows: list[dict[str, Any]]) -> tuple[str, dict[str, float
         )
     try:
         # Newer Claude models reject a temperature setting, so Ragas must not add one.
-        evaluator = LangchainLLMWrapper(_judge_llm(provider), bypass_temperature=provider == "Anthropic")
+        evaluator = LangchainLLMWrapper(_judge_llm(provider), bypass_temperature=judge_skips_temperature(provider))
         result = evaluate(
             EvaluationDataset(samples=samples),
             metrics=[Faithfulness(), LLMContextRecall(), FactualCorrectness()],

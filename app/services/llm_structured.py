@@ -79,8 +79,10 @@ def _openai(blocks, schema: type[T], operation: str, username: str) -> T:
         for kind, value in blocks
     ]
     started = time.perf_counter()
-    response = OpenAI(api_key=OPENAI_API_KEY).responses.parse(
-        model=VISION_MODEL, input=[{"role": "user", "content": content}], text_format=schema,
+    from app.config import openai_client_options, openai_model
+
+    response = OpenAI(**openai_client_options()).responses.parse(
+        model=openai_model(VISION_MODEL), input=[{"role": "user", "content": content}], text_format=schema,
     )
     usage = getattr(response, "usage", None)
     record_model_usage(

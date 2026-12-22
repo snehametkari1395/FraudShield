@@ -19,7 +19,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy import update as sql_update
 from sqlalchemy.orm import defer
 
-from app.config import EMBEDDING_MODEL, OPENAI_API_KEY, VISION_MODEL
+from app.config import EMBEDDING_MODEL, OPENAI_API_KEY, VISION_MODEL, openai_client_options, openai_model
 from app.db import SessionLocal
 from app.models import (
     ActionDraftRecord,
@@ -156,9 +156,9 @@ def extract_fields(document: PreparedDocument, allow_remote_processing: bool) ->
             }
         )
 
-    client = OpenAI(api_key=OPENAI_API_KEY)
+    client = OpenAI(**openai_client_options())
     response = client.responses.parse(
-        model=VISION_MODEL,
+        model=openai_model(VISION_MODEL),
         input=[{"role": "user", "content": content}],
         text_format=ExtractedDocument,
     )

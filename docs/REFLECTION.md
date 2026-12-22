@@ -67,8 +67,9 @@ finish), and duplicate seeding of the sample data.
 
 ## What I'd do next, in order
 
-1. **Run the Assistant evaluation with a real key** and fix the worst
-   question type it finds; add LangSmith traces of those runs to the docs.
+1. **Improve the Assistant's faithfulness** (46% in the first live run):
+   find out which claims the judge couldn't trace, give the judge the full
+   tool output, and add more questions; add LangSmith traces of those runs.
 2. **Test on real mail.** One month of anonymised reported emails from a
    partner organisation, labelled by their IT staff.
 3. **Learn from analyst verdicts.** When an analyst overrides a verdict, keep
