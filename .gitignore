@@ -19,3 +19,5 @@ fraudshield-gmail/
 fraudshield-m365/
 fraudshield-gws/
 *service-account*.json
+app/ui/_shot_launch.py
+app/ui/_preview_app.py
