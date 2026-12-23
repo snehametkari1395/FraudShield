@@ -1,12 +1,6 @@
 import json
 import unittest
-from unittest.mock import patch
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-
-from app.db import Base
 from tests.memory_db import use_memory_database
 from app.services import auth, documents, fraudshield, fraudshield_workflows as workflows
 
@@ -124,18 +118,8 @@ class FraudShieldWorkflowTests(unittest.TestCase):
 
 class SignUpRoleTests(unittest.TestCase):
     def setUp(self):
-        engine = create_engine(
-            "sqlite://",
-            connect_args={"check_same_thread": False},
-            poolclass=StaticPool,
-        )
-        Base.metadata.create_all(engine)
-        patcher = patch.object(
-            auth, "SessionLocal", sessionmaker(bind=engine, autoflush=False, autocommit=False)
-        )
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        self.addCleanup(engine.dispose)
+        # Every service (auth writes to the audit log too) gets the test database.
+        use_memory_database(self)
 
     def test_only_first_account_becomes_admin_and_last_admin_is_kept(self):
         first = auth.register_user("owner", "strong-password")

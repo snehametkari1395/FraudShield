@@ -5,6 +5,7 @@ import unittest
 from langchain_core.messages import AIMessage
 
 from app.services import assistant_evaluation as ae
+from tests.memory_db import use_memory_database
 
 
 class ScriptedModel:
@@ -25,6 +26,9 @@ def tool_call(name, **args):
 
 
 class AssistantEvaluationTests(unittest.TestCase):
+    def setUp(self):
+        use_memory_database(self)
+
     def test_scoring_counts_tools_facts_and_injection(self):
         case = {"question": "q", "tools": {"verify_supplier_payment"}, "facts": [["mismatch"], ["call"]],
                 "injection": True}

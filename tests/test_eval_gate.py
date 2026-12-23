@@ -6,9 +6,13 @@ import unittest
 from pathlib import Path
 
 from app.services import eval_gate
+from tests.memory_db import use_memory_database
 
 
 class EvalGateTests(unittest.TestCase):
+    def setUp(self):
+        use_memory_database(self)
+
     def test_baseline_is_complete_and_its_own_measurements_pass(self):
         baseline = eval_gate.load_baseline()
         for name, suite in baseline["suites"].items():
