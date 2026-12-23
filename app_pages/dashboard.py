@@ -299,26 +299,33 @@ with campaign_column, st.container(border=True, height="stretch"):
                 st.markdown(":red[High severity]")
 
 # --- Recent checks + exposure + approvals --------------------------------------------------
-table_column, side_column = st.columns([3, 2])
+table_column, side_column = st.columns([2, 1])
 with table_column, st.container(border=True, height="stretch"):
     st.subheader("Recent checks", anchor=False)
     frame = pd.DataFrame([
         {
             "Time": utc(r.created_at).strftime("%d %b %H:%M"),
             "Message": r.subject or "(no subject)",
-            "Type": label_for(r.threat_category) if r.threat_category in THREAT_TYPES else r.report_type,
             "Verdict": f"● {shown_verdict(r.verdict)}",
             "Risk": r.score,
+            "Type": label_for(r.threat_category) if r.threat_category in THREAT_TYPES else r.report_type,
         }
-        for r in reports[:12]
+        for r in reports[:25]
     ])
     verdict_styles = [f"color: {HEX[verdict_color(v.removeprefix('● '))]}" for v in frame["Verdict"]]
     st.dataframe(
         frame.style.apply(lambda col: verdict_styles if col.name == "Verdict" else [""] * len(col), axis=0),
         hide_index=True,
         width="stretch",
-        height=330,
-        column_config={"Risk": st.column_config.ProgressColumn("Risk", min_value=0, max_value=100, format="%d")},
+        height="stretch",  # as tall as the cards beside it, so no empty space is left below
+        column_config={
+            # Widths that keep the verdict and risk in view; a long message is cut instead.
+            "Time": st.column_config.TextColumn(width=101),
+            "Message": st.column_config.TextColumn(width=138),
+            "Verdict": st.column_config.TextColumn(width=140),
+            "Risk": st.column_config.NumberColumn(width=48, help="0 (no signs) to 100"),
+            "Type": st.column_config.TextColumn(width=136),
+        },
     )
 
 with side_column:
