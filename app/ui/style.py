@@ -128,7 +128,8 @@ def pill_tabs(key: str) -> None:
     """Style the st.tabs with this key as pill buttons; the open tab is filled blue."""
     blue = palette()["accent"]
     st.html(f"""<style>
-    .st-key-{key} [role="tablist"] {{ gap: 0.4rem; border: none !important; box-shadow: none !important; }}
+    .st-key-{key} [role="tablist"] {{ gap: 0.4rem; border: none !important; box-shadow: none !important;
+        flex-wrap: wrap; row-gap: 0.45rem; overflow: visible !important; }}
     .st-key-{key} [role="tablist"]::before, .st-key-{key} [role="tablist"]::after,
     .st-key-{key} [role="tab"]::before, .st-key-{key} [role="tab"]::after {{ display: none !important; }}
     .st-key-{key} [role="tab"] {{ border-radius: 12px; padding: .45rem 1.2rem; height: auto;

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
-from app.ui.style import page_header
+from app.ui.style import page_header, pill_tabs
 from app.ui.chat_settings import load_chat_defaults
 from app.services.app_settings import get_settings, save_settings
 from app.services.chat_agent import (
@@ -82,7 +82,8 @@ tabs = st.tabs([
     "Evaluation",
     "Security",
     "Workspace",
-])
+], key="dev_tabs")
+pill_tabs("dev_tabs")
 
 PROVIDER_MODELS = {
     "OpenAI": OPENAI_CHAT_MODEL_OPTIONS,

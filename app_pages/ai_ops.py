@@ -25,14 +25,12 @@ AXIS = {"axisLabel": {"color": HEX["gray"]}, "splitLine": {"lineStyle": {"color"
 
 user = st.session_state.authenticated_user
 
-header, button = st.columns([4, 1], vertical_alignment="bottom")
-with header:
-    page_header(
-        "AI Ops",
-        "How well FraudShield spots scams, measured on a labelled test set and on real use.",
-    )
-with button:
-    save_run = st.button("Run and save", icon=":material/play_arrow:", type="primary", width="stretch")
+with page_header(
+    "AI Ops",
+    "How well FraudShield spots scams, measured on a labelled test set and on real use.",
+    actions=True,
+):
+    save_run = st.button("Run and save", icon=":material/play_arrow:", type="primary")
 
 which = st.segmented_control(
     "Message set",

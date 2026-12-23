@@ -16,7 +16,7 @@ from app.config import (
 from app.services.app_settings import get_settings
 from app.services.chat_agent import available_providers, default_model_name
 from app.services.usage_limits import usage_breakdown, usage_rows, usage_summary
-from app.ui.style import page_header
+from app.ui.style import page_header, pill_tabs
 
 local_models = set(LOCAL_CHAT_MODEL_OPTIONS) if LOCAL_LLM_BASE_URL else None
 
@@ -122,7 +122,8 @@ breakdown_config = {
     "avg_latency_ms": st.column_config.NumberColumn("Avg. response (ms)"),
     "success_rate": st.column_config.ProgressColumn("Succeeded", min_value=0, max_value=1, format="percent"),
 }
-by_model, by_person, by_feature = st.tabs(["By model", "By person", "By feature"])
+by_model, by_person, by_feature = st.tabs(["By model", "By person", "By feature"], key="use_tabs")
+pill_tabs("use_tabs")
 with by_model:
     st.dataframe(usage_breakdown(rows, "model"), hide_index=True, alt="AI usage per model",
                  column_config={"model": "Model", **breakdown_config})
