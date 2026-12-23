@@ -30,7 +30,13 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Unit tests
-        run: python -m pytest -q
+        # Failing test names (and the error line) are also shown as annotations on the run.
+        run: |
+          set -o pipefail
+          python -m pytest -q -rfE --tb=line -p no:warnings 2>&1 | tee pytest.txt || {
+            grep -E '^(FAILED|ERROR) |^E  |^/.*Error' pytest.txt | head -20 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
       - name: Quality gate (free checks)
         run: python -m app.services.eval_gate
 
