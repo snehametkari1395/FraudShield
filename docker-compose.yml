@@ -1,12 +1,11 @@
 # FraudShield: web app, API, background workers, PostgreSQL and Redis.
 #   docker compose up --build        then open http://localhost:8501
-# "2.4" works with both the current `docker compose` and the older
-# `docker-compose` 1.x, and lets services wait until PostgreSQL is healthy.
-version: "2.4"
+# Only the api service builds the image; the others reuse it. Building it four
+# times at once fails on Windows ("file is being used by another process").
 
 x-app: &app
-  build: .
   image: fraudshield:latest
+  pull_policy: never
   env_file:
     - .env
   environment:
@@ -47,6 +46,7 @@ services:
 
   api:
     <<: *app
+    build: .
     ports:
       - "8000:8000"
 

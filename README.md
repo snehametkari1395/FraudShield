@@ -354,6 +354,25 @@ All services use PostgreSQL. Its data, the search index and caches live in
 Docker volumes, so they survive restarts. `docker compose down` keeps them;
 `docker compose down -v` deletes them.
 
+Tested on Windows 11 with Docker Desktop: all six services start, the API and
+web app answer their health checks, and the app creates its tables in PostgreSQL.
+
+If it doesn't start:
+
+- **"Virtual Machine Platform is not enabled"** in Docker Desktop: turn on
+  *Virtual Machine Platform* and *Windows Subsystem for Linux* under
+  *Turn Windows features on or off*, then do a full restart (`shutdown /r /t 0`).
+- **"ports are not available … 8501"**: FraudShield is already running outside
+  Docker. Stop it first.
+- **"The process cannot access the file because it is being used by another
+  process"** at the end of the build: the image was built, but Windows (often
+  antivirus) locked a temporary file. Build the image on its own, then start:
+
+  ```powershell
+  docker build -t fraudshield:latest .
+  docker compose up -d
+  ```
+
 To use your own PostgreSQL server without Docker, set `POSTGRES_URL` in `.env`,
 for example `postgresql+psycopg://fraudshield:password@localhost:5432/fraudshield`.
 Tables are created on first start.
