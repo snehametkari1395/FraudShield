@@ -24,7 +24,7 @@ from app.models import (
     SecurityEmailEventRecord,
 )
 from app.services.documents import add_audit_entry
-from app.services.threat_classifier import WELL_KNOWN_DOMAINS, classify_threat
+from app.services.threat_classifier import UNCHANGED_BANK, WELL_KNOWN_DOMAINS, classify_threat
 
 
 URL_PATTERN = re.compile(r"https?://[^\s<>\"]+", re.I)
@@ -392,6 +392,7 @@ def analyze_security_report(
                     "verschlüsselt", "inkasso"), 20),
     )
     language_points = 0
+    compact = UNCHANGED_BANK.sub(" ", compact)
     for code, phrases, weight in language_rules:
         if any(phrase in compact for phrase in phrases):
             language_points += weight

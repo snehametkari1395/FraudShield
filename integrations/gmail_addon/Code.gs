@@ -11,7 +11,7 @@
  * and put the same server address in appsscript.json (urlFetchWhitelist, logoUrl).
  */
 
-var COLOURS = { "Malicious": "#c62828", "Suspicious": "#ef6c00", "Needs review": "#616161", "No threats found": "#2e7d32" };
+var COLOURS = { "Malicious": "#c62828", "Suspicious": "#ef6c00", "Needs review": "#616161", "No threats found": "#616161" };
 
 function onGmailMessageOpen(e) {
   var message = currentMessage_(e);

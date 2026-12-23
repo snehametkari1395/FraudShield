@@ -6,6 +6,7 @@ no jargon.
 
 import streamlit as st
 
+from app.services.app_settings import get_setting
 from app.services.family_guardian import PERSONAL_DEPARTMENT, RISKY, get_guardian, record_guardian_alert
 from app.services.fraudshield import parse_pasted_message
 from app.services.fraudshield_agents import stream_investigation
@@ -27,7 +28,8 @@ ANSWERS = {
     "Malicious": ("red", ":material/dangerous:", "Don't click anything", "This is a scam."),
     "Suspicious": ("orange", ":material/warning:", "Be careful", "This looks like a scam."),
     "Needs review": ("yellow", ":material/help:", "Not sure yet", "Something about it is unusual."),
-    "No threats found": ("green", ":material/verified_user:", "Looks safe", "We found nothing wrong."),
+    "No threats found": ("gray", ":material/search_check:", "No warning signs found",
+                         "But we can't be sure it's safe."),
     "Phishing test": ("blue", ":material/school:", "Well spotted!", "This was a practice test from IT."),
 }
 
@@ -48,10 +50,13 @@ def ai_second_opinion(report) -> None:
     if opinion is None:
         if st.button("Explain with AI", icon=":material/auto_awesome:", width="stretch",
                      help=f"{provider} explains the answer in plain words and double-checks it. "
-                          "The answer above comes from FraudShield's own checks either way."):
+                          "If our checks found nothing but the AI sees a scam, the answer becomes 'Not sure yet'."):
             try:
                 with st.spinner("Asking the AI…"):
                     opinions[report.id] = second_opinion(report, user.username)
+                # The AI may have raised a clean answer to "Needs review".
+                st.session_state.quick_result = {**st.session_state.quick_result,
+                                                 "verdict": report.verdict, "score": report.score}
                 st.rerun()
             except (NoAiProvider, AiDeclined, UsageLimitError) as error:
                 st.warning(str(error) or "The AI couldn't explain this one.")
@@ -65,7 +70,7 @@ def ai_second_opinion(report) -> None:
         st.markdown(f":{colour}[{icon} {stance_text}]" + (f" {opinion.reason}" if opinion.reason else ""))
         for step in opinion.next_steps:
             st.markdown(f"- {step}")
-        st.caption(f"Written by AI ({provider}). It can be wrong; it can't change FraudShield's answer.")
+        st.caption(f"Written by AI ({provider}). It can be wrong. It can make FraudShield's answer more careful, never less.")
 
 
 HEX = palette()
@@ -89,7 +94,7 @@ st.html(f"""<style>
 </style>""")
 
 form_open = st.session_state.get("quick_open") or not st.session_state.get("quick_result")
-hero_banner("quick_banner", f"Hi {first_name} 👋", "Got a strange email or text? Check it here before you click.",
+hero_banner("quick_banner", f"Hi {first_name} 👋", "Got a strange email, text or invoice? Check it here before you click or pay.",
             icon=":material/policy:")
 if form_open:
     main, side = st.columns([3, 1], gap="large")
@@ -148,6 +153,8 @@ with main:
                     placeholder="Copy the whole message, including who sent it, and paste it here...",
                     label_visibility="collapsed",
                 )
+            if provider_available() and not personal and get_setting("ai_check_clean_messages"):
+                st.caption(f"If our own checks find nothing, {provider_available()}'s AI also reads the message.")
             if st.button("Check it", type="primary", width="stretch", icon=":material/shield:",
                          key="quick_check_button"):
                 st.session_state.pop("quick_read", None)
@@ -246,7 +253,14 @@ with main:
                 st.markdown(f"Why: {top['title'].lower()}.")
             if verdict["verdict"] in {"Malicious", "Suspicious"}:
                 why_link(verdict, "Why? See the check")
-            st.markdown(threat["advice"])
+            if verdict["verdict"] == "No threats found":
+                st.markdown("If it asks for money, a password or a bank change, phone the person on a number you already have.")
+            else:
+                st.markdown(threat["advice"])
+            fraud_page = st.session_state.get("page_links", {}).get("fraud")
+            if fraud_page is not None and verdict.get("threat_category") == "invoice_fraud":
+                st.page_link(fraud_page, label="Compare the bank details with the supplier's record",
+                             icon=":material/account_balance:")
             st.caption(
                 "Saved in your scam checks." if personal
                 else "The security team has a copy. You don't need to forward it."

@@ -6,10 +6,17 @@ ANSWERS = {
     "Malicious": ("Don't click anything", "This is a scam. Delete it; the security team has been told."),
     "Suspicious": ("Be careful", "This looks like a scam. Don't click links or open attachments."),
     "Needs review": ("Not sure yet", "Something about it is unusual. The security team will take a look."),
-    "No threats found": ("Looks safe", "We found nothing wrong. Thanks for checking."),
+    "No threats found": ("No warning signs found", "We can't be sure it's safe. If it asks for money, a password or a bank change, "
+                         "phone the person on a number you already have."),
     "Phishing test": ("Well spotted!", "This was a practice test from IT."),
 }
 FLAGGED = {"Malicious", "Suspicious"}
+
+
+def shown_verdict(verdict: str) -> str:
+    """The verdict as people read it. Reports are stored with "No threats found", which sounds like a
+    promise; the checks can only say that they saw no warning signs."""
+    return "No warning signs" if verdict == "No threats found" else verdict
 
 
 def plain_answer(record) -> dict:

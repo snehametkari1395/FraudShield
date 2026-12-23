@@ -22,6 +22,7 @@ from app.services.fraudshield import (
 )
 from app.services.fraudshield_agents import LANGUAGE_SIGNALS, STEP_LABELS
 from app.services.fraudshield_workflows import create_incident_from_report, get_security_report
+from app.services.plain_answer import shown_verdict
 from app.services.threat_classifier import THREAT_TYPES, classify_threat, label_for
 from app.ui.style import card_style, page_header, palette
 
@@ -30,9 +31,9 @@ user = st.session_state.authenticated_user
 links = st.session_state.get("page_links", {})
 IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,3})?\b")
 VERDICT_COLOUR = {"Malicious": "red", "Suspicious": "orange", "Needs review": "yellow",
-                  "No threats found": "green", "Benign": "green", "Phishing test": "blue"}
+                  "No threats found": "gray", "Benign": "green", "Phishing test": "blue"}
 VERDICT_ICON = {"Malicious": ":material/coronavirus:", "Suspicious": ":material/report:",
-                "Needs review": ":material/help:", "No threats found": ":material/verified_user:",
+                "Needs review": ":material/help:", "No threats found": ":material/search_check:",
                 "Benign": ":material/verified_user:", "Phishing test": ":material/school:"}
 HEX = {"red": COLOURS["red"], "orange": COLOURS["amber"], "yellow": COLOURS["orange"],
        "green": COLOURS["green"], "blue": COLOURS["blue"], "violet": COLOURS["violet"], "gray": COLOURS["gray"]}
@@ -47,6 +48,8 @@ AGENT_OF = {
     "urgency": "language", "credential_request": "language", "payment_request": "language",
     "threat": "language", "remote_access_request": "language",
     "scam_pattern": "scam_type", "lookalike_with_request": "verdict",
+    "payroll_change": "scam_type", "bank_change_request": "scam_type", "relative_new_number": "scam_type",
+    "callback_scam": "scam_type", "easy_money_job": "scam_type", "ai_concern": "verdict",
 }
 AGENT_TEXT = {
     "sender": "Who sent it, and can we trust that?",
@@ -184,7 +187,7 @@ with st.container(horizontal=True, vertical_alignment="center", gap="medium", ke
         with st.container(horizontal=True, vertical_alignment="center", gap="small"):
             st.caption(f"{report.report_type} reported by {report.reporter_name or 'unknown'} ({report.department})"
                        f" · {reported_at:%d %b %Y, %H:%M} · Status: {report.status}", width="content")
-            st.badge(report.verdict, color=colour, icon=":material/coronavirus:" if colour == "red" else None)
+            st.badge(shown_verdict(report.verdict), color=colour, icon=":material/coronavirus:" if colour == "red" else None)
 
 # --- Summary cards --------------------------------------------------------------------------
 with SessionLocal() as session:
@@ -227,12 +230,12 @@ def pill(text: str, color: str) -> str:
 
 
 VERDICT_SYMBOL = {"Malicious": "coronavirus", "Suspicious": "report", "Needs review": "help",
-                  "Phishing test": "school"}
+                  "No threats found": "search_check", "Phishing test": "school"}
 cards = st.columns(4)
 with cards[0], st.container(border=True, key="inv_kpi_verdict", height="stretch"):
     card_style("inv_kpi_verdict", HEX[colour])
     st.html(f'<div class="inv-kpi">{symbol_html(VERDICT_SYMBOL.get(report.verdict, "verified_user"), HEX[colour])}'
-            f'<div><div class="kpi-value" style="color:{HEX[colour]}">{html.escape(report.verdict)}</div>'
+            f'<div><div class="kpi-value" style="color:{HEX[colour]}">{html.escape(shown_verdict(report.verdict))}</div>'
             '<div class="kpi-label">Threat verdict</div></div></div>')
 with cards[1], st.container(border=True, key="inv_kpi_score", height="stretch"):
     card_style("inv_kpi_score", HEX["blue"])

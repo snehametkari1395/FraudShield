@@ -29,6 +29,9 @@ STEPS = [
     ("sample", "Load the sample workspace", None,
      "Adds a supplier, three reported scams, a campaign and an open incident, so every page has something to show.",
      ":material/dvr:"),
+    ("invoice", "Stop a fake invoice before it is paid", "fraud",
+     "This is what FraudShield is for. Enter the details below under **Check an invoice**. The bank details don't match the supplier's known IBAN.",
+     ":material/receipt_long:"),
     ("check", "Check a suspicious message", "quick_check",
      "Open Quick check, choose Email, paste the sample and press **Check it**. You get a plain answer in seconds.",
      ":material/mail:"),
@@ -38,9 +41,6 @@ STEPS = [
     ("campaign", "Spot the campaign", "campaigns",
      "Several colleagues got the same lookalike email, so FraudShield groups it into one campaign.",
      ":material/hub:"),
-    ("invoice", "Stop a fake invoice", "fraud",
-     "Paste the invoice below into a payment check. The bank details don't match the supplier's known IBAN.",
-     ":material/receipt_long:"),
     ("approve", "Approve the response", "approvals",
      "Blocking a domain or warning staff waits for a human decision. Approve or reject it here.",
      ":material/approval:"),
@@ -113,7 +113,7 @@ def tile(key: str, icon: str) -> None:
 
 
 hero_banner("tour_banner", "Guided tour",
-            "Eight short steps through FraudShield. Each one says what to do, gives you a sample to "
+            "FraudShield stops fake invoices and changed bank details before they are paid. Eight short steps; each one says what to do, gives you a sample to "
             "paste, and opens the right page.", icon=":material/menu_book:")
 
 visible = [step for step in STEPS if step[2] is None or step[2] in links]

@@ -13,6 +13,7 @@ from app.services.fraudshield import (
 )
 from app.services.fraudshield_agents import stream_investigation
 from app.ui.investigation_stepper import LiveStepper, steps_by_agent, why_link
+from app.services.plain_answer import shown_verdict
 from app.services.threat_classifier import THREAT_TYPES, UNCLASSIFIED, label_for
 from app.services.fraudshield_workflows import (
     REPORT_STATUSES,
@@ -57,8 +58,10 @@ def show_result(result: dict) -> None:
     threat = THREAT_TYPES.get(threat_key, UNCLASSIFIED)
     level = verdict["risk_level"]
     banner = {"high": st.error, "medium": st.warning, "low": st.success}[level]
-    title = f"**{verdict['verdict']} · {label_for(threat_key)}**"
-    banner(f"{title}  \nRisk {verdict['score']}/100 · report #{verdict['report_id']}", icon=":material/gpp_bad:" if level != "low" else ":material/verified_user:")
+    if verdict["verdict"] == "No threats found":
+        banner = st.info
+    title = f"**{shown_verdict(verdict['verdict'])} · {label_for(threat_key)}**"
+    banner(f"{title}  \nRisk {verdict['score']}/100 · report #{verdict['report_id']}", icon=":material/gpp_bad:" if level != "low" else ":material/search_check:")
     if level != "low":
         why_link(verdict)
     with st.container(horizontal=True):
@@ -362,7 +365,7 @@ with tabs[1]:
                     for url in report.extracted_urls:
                         st.code(defang_url(url), language=None, wrap_lines=True)
         st.markdown(f":blue[:material/calendar_month:] {report.created_at:%Y-%m-%d %H:%M} · {report.department}")
-        st.markdown(f":blue[:material/verified:] Verdict: {report.verdict} · Status: {report.status}")
+        st.markdown(f":blue[:material/verified:] Verdict: {shown_verdict(report.verdict)} · Status: {report.status}")
         if has_type:
             st.badge(label_for(report.threat_category), icon=":material/phishing:", color="violet")
         if report.reporter_feedback:
@@ -396,7 +399,7 @@ with tabs[1]:
                 summary = (f"This message looks like {threat['label'].lower() if has_type else 'a suspicious message'}"
                            f" ({report.verdict.lower()}, {report.score}/100). The main warning signs: {signs}.")
             else:
-                summary = f"No warning signs were found. Verdict: {report.verdict}, {report.score}/100."
+                summary = f"No warning signs were found ({report.score}/100). That doesn't prove it is safe."
             block("summary", f":{tone}[:material/warning:]", "Threat summary", lambda: st.markdown(summary))
             block("signs", ":blue[:material/shield:]", "Key indicators", lambda: st.markdown(
                 "  \n".join(f":green[:material/check:] {item['title']}" for item in indicators[:5])

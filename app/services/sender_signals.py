@@ -200,6 +200,7 @@ def context_signals(
         ))
 
     if not sender_trusted:
+        found.extend(everyday_scam_signals(text))
         risky = [host for host in untrusted_hosts if risky_host(host)]
         if risky:
             found.append(_signal(
@@ -227,6 +228,72 @@ def context_signals(
                 "remote_access_request", "Asks for remote access",
                 "Asks you to install or allow a remote-control tool. Real IT never asks this by email.", 30,
             ))
+    return found
+
+
+# Everyday scams with no link, no rush and no famous brand. Each needs two or three things together
+# (who it claims to be AND what it asks for), so one ordinary word such as "salary" never counts alone.
+_PAY = r"(?:salary|wages?|payroll|pay ?che(?:ck|que)|direct deposit|gehalts?\w*|lohn\w*)"
+_BANK_CHANGE = (
+    r"(?:(?:switched|changed|changing|new|another|different)\s+(?:my\s+|our\s+)?(?:bank|account)|"
+    r"(?:update|change)\s+(?:my\s+)?(?:bank|account|direct deposit)|"
+    r"bank gewechselt|neue[sn]?\s+(?:konto|bank|iban|kontoverbindung|bankverbindung))"
+)
+PAYROLL_CHANGE = re.compile(rf"\b{_PAY}\b.{{0,200}}\b{_BANK_CHANGE}|\b{_BANK_CHANGE}\b.{{0,200}}\b{_PAY}\b", re.I | re.S)
+SUPPLIER_BANK_CHANGE = re.compile(
+    r"\bwe(?:'ve| have)? (?:recently )?(?:changed|switched) (?:our )?banks?\b|"
+    r"\b(?:bank|receiving|payment|remittance)\s+(?:account|details)\s+(?:has|have)\s+(?:been\s+)?(?:changed|moved|updated)\b|"
+    r"\b(?:kontoverbindung|bankverbindung)\s+hat\s+sich\s+geändert\b",
+    re.I,
+)
+PAY_REQUEST = re.compile(r"\b(?:invoices?|settle|pay|payments?|transfer|open items|rechnung(?:en)?|begleichen|überweis\w*|zahl\w*)\b", re.I)
+RELATIVE = re.compile(r"\b(?:mum|mom|mummy|mama|mutti|dad|daddy|papa|papi|vati|grandma|grandpa|oma|opa)\b", re.I)
+NEW_NUMBER = re.compile(
+    r"\bnew (?:phone )?number\b|\bneue (?:handy)?nummer\b|"
+    r"\b(?:phone|mobile|handy)\b.{0,25}\b(?:broke|broken|lost|stolen|dropped|kaputt|verloren|gestohlen)\b|"
+    r"\b(?:broke|lost|dropped)\b.{0,12}\b(?:phone|mobile)\b",
+    re.I | re.S,
+)
+MONEY = r"(?:[$€£]\s?\d[\d.,-]*|\d[\d.,-]*\s?(?:[$€£]|eur\b|euro\b|usd\b|gbp\b))"
+NOT_ME = re.compile(
+    r"\b(?:did not|didn't|do not|don't|have not|haven't|nicht)\s+(?:\w+\s+){0,2}?"
+    r"(?:authori[sz]ed?|place|make|made|recogni[sz]e|autorisiert|bestellt|veranlasst)\b",
+    re.I,
+)
+CALL_NUMBER = re.compile(r"\b(?:call|phone|ring|rufen|anrufen)\b.{0,60}\+?\(?\d[\d\s()/-]{6,}", re.I | re.S)
+EASY_MONEY = re.compile(
+    rf"{MONEY}.{{0,20}}\b(?:a day|per day|daily|an hour|per hour|am tag|pro tag|täglich|pro stunde)\b", re.I | re.S)
+NO_SKILLS_OR_CHAT = re.compile(
+    r"\b(?:no|zero|without) (?:experience|skills?)\b|\bkeine erfahrung\b|\b(?:telegram|whatsapp)\b", re.I)
+
+
+def everyday_scam_signals(text: str) -> list[tuple[dict, int]]:
+    found: list[tuple[dict, int]] = []
+    if PAYROLL_CHANGE.search(text):
+        found.append(_signal(
+            "payroll_change", "Asks to send someone's pay to a new account",
+            "A classic trick: a scammer pretends to be a colleague. Phone the colleague on a number you already have.", 20,
+        ))
+    elif SUPPLIER_BANK_CHANGE.search(text) and PAY_REQUEST.search(text):
+        found.append(_signal(
+            "bank_change_request", "Says the bank details have changed",
+            "Most invoice fraud starts like this. Phone the supplier on a number you already have before paying.", 20,
+        ))
+    if RELATIVE.search(text) and NEW_NUMBER.search(text):
+        found.append(_signal(
+            "relative_new_number", "A relative with a new number",
+            "Scammers pretend to be your child or parent. Call the old number first.", 20,
+        ))
+    if re.search(MONEY, text, re.I) and NOT_ME.search(text) and CALL_NUMBER.search(text):
+        found.append(_signal(
+            "callback_scam", "Unexpected charge with a number to call",
+            "Fake renewals and orders want you to phone the scammer. Check your own account or bank statement instead.", 20,
+        ))
+    if EASY_MONEY.search(text) and NO_SKILLS_OR_CHAT.search(text):
+        found.append(_signal(
+            "easy_money_job", "Too-good-to-be-true job",
+            "High daily pay for no skills, usually arranged over chat, is how job scams begin.", 20,
+        ))
     return found
 
 

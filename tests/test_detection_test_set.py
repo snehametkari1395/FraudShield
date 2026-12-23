@@ -12,7 +12,8 @@ class TestSetShapeTests(unittest.TestCase):
         names = [message.name for message in eval_dataset.TEST_SET + eval_dataset.PRACTICE_SET]
         self.assertEqual(len(names), len(set(names)))
         covered = {message.expected_type for message in eval_dataset.MALICIOUS}
-        self.assertEqual(covered, set(THREAT_TYPES))
+        # Added after this set was frozen; tested in test_everyday_scams.py instead.
+        self.assertEqual(covered, set(THREAT_TYPES) - {"family_impersonation"})
         self.assertTrue(all(message.expected_type == "" for message in eval_dataset.SAFE))
         carriers = set(eval_dataset.INJECTION_CARRIERS)
         self.assertTrue(carriers <= set(names))

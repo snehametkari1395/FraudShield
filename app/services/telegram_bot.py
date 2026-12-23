@@ -56,7 +56,7 @@ VERDICT_MARK = {
     "Malicious": "🔴",
     "Suspicious": "🟠",
     "Needs review": "🟡",
-    "No threats found": "🟢",
+    "No threats found": "⚪",
     "Phishing test": "🟢",
 }
 
@@ -78,6 +78,7 @@ def handle_message(message: dict, client: TelegramClient) -> str:
     """Check one incoming message and reply. Returns the reply, for tests."""
     from app.services.fraudshield import analyze_security_report
     from app.services.plain_answer import plain_answer
+    from app.services.second_opinion import ai_safety_check
 
     chat_id = message["chat"]["id"]
     user = message.get("from") or {}
@@ -101,7 +102,7 @@ def handle_message(message: dict, client: TelegramClient) -> str:
             body=text[:MAX_TEXT],
             raw_headers="",
         )
-        reply = answer_text(plain_answer(record))
+        reply = answer_text(plain_answer(ai_safety_check(record, user.get("first_name") or "")))
     client.send(chat_id, reply)
     return reply
 

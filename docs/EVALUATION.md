@@ -85,7 +85,34 @@ lists that don't send both list headers.
 wording counts less; failed SPF/DKIM/DMARC, attachments, lookalike domains,
 risky hosts and known bad links still count in full (tested).
 
-**Caveats:** the normal emails are from 2002–2003 (mailing lists and
+### 1c. Everyday scams without links or pressure
+
+On 23 December 2026, 12 subtle scams and 12 safe messages were written to look for
+blind spots. The rules caught 2 of 12, and 4 got "No threats found": a salary
+account change, a relative with a "new number", a fake renewal with a phone number,
+and a job offer.
+
+Rules were added for these patterns and for "we have changed banks"
+(`everyday_scam_signals` in `app/services/sender_signals.py`). Each needs at least
+two things together, such as a relative and a new number.
+
+| Messages | Before: caught / false alarms | After: caught / false alarms |
+|---|---|---|
+| First 24 (used to write the rules) | 2 of 12 / 2 of 12 | 7 of 12 / 1 of 12 |
+| Second 24, written before the rules (`tests/everyday_scam_messages.py`) | not measured | 12 of 12 / 1 of 12, then 0 after a fix |
+| Real public emails, §1b | 188 of 250 / 18 of 250 | 188 of 250 / 18 of 250 |
+| Real practice emails (2023) | 276 of 300 / 18 of 300 | 276 of 300 / 18 of 300 |
+
+**Read 12 of 12 with care.** The same author wrote the messages and the rules, and
+the second set covers the same scam patterns, so it shows the rules generalise to new
+wording, not to new scams. The real emails show no gain at all: that corpus is mostly
+password phishing. The one false alarm was an invoice saying "our bank details have
+not changed"; that wording is no longer counted as a warning sign.
+
+The AI safety check has only been tested with a fake AI, so its catch rate and
+false alarms are unknown.
+
+**Caveats for §1b:** the normal emails are from 2002–2003 (mailing lists and
 newsletters, not hospital mail) and the phishing from 2023–2024, so the two
 sets differ in more than "scam or not". All phishing came to one person's
 inbox. Speed went from about 12 to 27 ms per email, mostly from reading HTML.

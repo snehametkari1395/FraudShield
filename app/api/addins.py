@@ -55,7 +55,9 @@ def addin_report(report: dict):
         body=fields["body"],
         raw_headers=fields["raw_headers"],
     )
-    return plain_answer(record)
+    from app.services.second_opinion import ai_safety_check
+
+    return plain_answer(ai_safety_check(record, fields["reporter"]))
 
 
 def _taskpane_file(name: str, media_type: str) -> FileResponse:

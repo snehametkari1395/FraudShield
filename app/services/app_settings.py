@@ -19,6 +19,7 @@ DEFAULTS: dict[str, Any] = {
     "daily_token_limit": 200_000,   # 0 = no limit
     "monthly_cost_limit_usd": 50.0,  # 0 = no limit
     "default_price_per_million": [5.0, 25.0],  # input, output; for models without a known price
+    "ai_check_clean_messages": False,  # True = the AI also reads messages the checks found clean
     "family_guardians": {},         # username -> trusted contact for personal mode
     "notifications_seen": {},       # username -> notification keys already read
     "saved_searches": {},           # username -> threat log searches they saved

@@ -175,6 +175,21 @@ with tabs[0]:
         )
         st.toast("Saved. New sessions start with these settings.", icon=":material/check:")
 
+    with st.container(border=True):
+        st.subheader("AI safety check", anchor=False)
+        ai_check = st.toggle(
+            "Let the AI read messages where our checks found nothing",
+            value=bool(saved["ai_check_clean_messages"]), disabled=not providers, key="ai_check_clean_messages",
+        )
+        st.caption(
+            "If the AI sees a scam, the answer goes up to \"Needs review\". It can never lower an answer. The text "
+            "of those messages is sent to the AI provider and each one costs an AI call. Covers Quick check, Inspect, "
+            "the Outlook and Gmail buttons and Telegram; never mailbox scans or personal checks."
+        )
+        if ai_check != bool(saved["ai_check_clean_messages"]):
+            save_settings({"ai_check_clean_messages": ai_check}, user.username)
+            st.rerun()
+
 with tabs[1]:
     st.caption(
         "Tools are the functions the assistant may call. Switched-off tools are not offered to the "

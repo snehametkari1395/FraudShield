@@ -33,8 +33,8 @@ THREAT_TYPES: dict[str, dict] = {
         "keywords": ("bank details", "new account", "iban", "invoice", "remittance",
                      "payment details", "account has changed", "wire transfer", "swift",
                     "bankverbindung", "neue iban", "neues konto", "kontodaten", "rechnung", "überweisen", "mahnung", "überfällig"),
-        "indicators": ("payment_request",),
-        "advice": "Don't pay. Phone the supplier on a number you already have to confirm any bank change.",
+        "indicators": ("payment_request", "payroll_change", "bank_change_request"),
+        "advice": "Don't pay or change anything yet. Phone the supplier or colleague on a number you already have to confirm any bank change.",
     },
     "ceo_fraud": {
         "label": "CEO or boss fraud",
@@ -42,7 +42,7 @@ THREAT_TYPES: dict[str, dict] = {
                      "keep this confidential", "i'm in a meeting", "i am in a meeting",
                      "ceo", "managing director", "director", "urgent task", "discreet",
                      "confidential", "at your desk",
-                    "vertraulich", "diskret", "gefallen", "gutscheine", "am platz", "kurz zeit", "besprechung", "mit niemandem", "niemandem verraten", "neue nummer", "geschäftsführung", "eilüberweisung"),
+                    "vertraulich", "diskret", "gefallen", "gutscheine", "am platz", "kurz zeit", "besprechung", "mit niemandem", "niemandem verraten", "geschäftsführung", "eilüberweisung"),
         "indicators": ("freemail_executive",),
         "advice": "Check with the person directly by phone or in person before doing anything.",
     },
@@ -60,7 +60,7 @@ THREAT_TYPES: dict[str, dict] = {
                      "salary", "per hour", "per week", "per day", "interview", "part-time", "remote job",
                      "mystery shopper", "earn extra money",
                     "nebenjob", "nebenverdienst", "homeoffice", "von zu hause", "verdienen sie", "am tag", "im monat", "produkttester", "keine erfahrung"),
-        "indicators": (),
+        "indicators": ("easy_money_job",),
         "advice": "Real employers don't ask for fees or bank details before you start. Don't reply.",
     },
     "tech_support_scam": {
@@ -68,8 +68,8 @@ THREAT_TYPES: dict[str, dict] = {
         "keywords": ("virus detected", "your computer is infected", "call microsoft",
                      "technical support", "tech support", "remote access", "anydesk", "teamviewer",
                     "virus", "infiziert", "fernwartung", "techniker", "hotline"),
-        "indicators": ("remote_access_request",),
-        "advice": "Don't call the number or install anything. Real IT never contacts you like this.",
+        "indicators": ("remote_access_request", "callback_scam"),
+        "advice": "Don't call the number or install anything. Real IT and real companies don't contact you like this.",
     },
     "prize_scam": {
         "label": "Prize or lottery scam",
@@ -111,6 +111,12 @@ THREAT_TYPES: dict[str, dict] = {
         "indicators": ("qr_request",),
         "advice": "Don't scan QR codes from unexpected emails or letters. They hide fake websites.",
     },
+    "family_impersonation": {
+        "label": "Fake relative with a new number",
+        "keywords": ("new number", "neue nummer"),
+        "indicators": ("relative_new_number",),
+        "advice": "Don't reply or send money. Call your relative on the number you already had.",
+    },
     "malware": {
         "label": "Malware attachment",
         "keywords": ("enable macros", "enable content", "open the attachment", "see attached file",
@@ -123,6 +129,7 @@ THREAT_TYPES: dict[str, dict] = {
 STRONG_INDICATORS = {
     "brand_account", "brand_delivery", "brand_bank", "brand_government",
     "freemail_executive", "remote_access_request", "qr_request",
+    "payroll_change", "bank_change_request", "relative_new_number", "callback_scam", "easy_money_job",
 }
 
 UNCLASSIFIED = {
@@ -130,6 +137,15 @@ UNCLASSIFIED = {
     "label": "No clear scam pattern",
     "advice": "Nothing obvious was found, but if it feels wrong, don't click and wait for the security team.",
 }
+
+
+# "Our bank details have not changed" is reassurance, not a request, so it isn't read as a clue.
+UNCHANGED_BANK = re.compile(
+    r"\b(?:bank (?:details|account)|payment details|iban)\s+(?:(?:have|has)\s+not\s+(?:been\s+)?changed|"
+    r"(?:have|has)n't\s+changed|(?:are|is|remains?)\s+(?:unchanged|the same))\b|"
+    r"\b(?:bankverbindung|kontoverbindung|iban)\s+(?:(?:ist|bleibt)\s+)?unverändert\b",
+    re.I,
+)
 
 
 def _contains(text: str, phrase: str) -> bool:
@@ -143,7 +159,7 @@ def classify_threat(
     indicator_codes: set[str] | None = None,
 ) -> dict:
     """Return the most likely scam type, the matched clues and advice."""
-    text = f"{subject}\n{sender}\n{body}".casefold()
+    text = UNCHANGED_BANK.sub(" ", f"{subject}\n{sender}\n{body}".casefold())
     codes = indicator_codes or set()
     scored: list[tuple[int, str, list[str]]] = []
     for key, spec in THREAT_TYPES.items():

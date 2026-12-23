@@ -266,11 +266,12 @@ def _language_agent(state: FraudShieldInvestigationState) -> dict:
 
 
 def _scam_type_agent(state: FraudShieldInvestigationState) -> dict:
-    threat = classify_threat(state.get("subject") or "", state.get("body") or "", state.get("sender") or "")
+    threat = classify_threat(
+        state.get("subject") or "", state.get("body") or "", state.get("sender") or "", set(_context(state)))
     if threat["key"] == "unclassified":
         return _step("scam_type", "Doesn't match a known scam pattern.", False, "No known pattern",
                      plain="It doesn't look like any scam we know.")
-    clues = ", ".join(f'"{clue}"' for clue in threat["clues"][:3])
+    clues = ", ".join(f'"{clue}"' for clue in threat["clues"][:3]) or "what it asks for"
     return _step(
         "scam_type",
         f"Looks like {threat['label'].lower()} ({threat['confidence']} confidence; clues: {clues}).",
@@ -293,6 +294,10 @@ def _verdict_agent(state: FraudShieldInvestigationState) -> dict:
         raw_headers=state.get("raw_headers", ""),
         eml_attachment_data=state.get("eml_attachment_data") or [],
     )
+    from app.services.plain_answer import shown_verdict
+    from app.services.second_opinion import ai_safety_check
+
+    record = ai_safety_check(record, state.get("reporter_name", ""))
     verdict = {
         "report_id": record.id,
         "score": record.score,
@@ -300,7 +305,7 @@ def _verdict_agent(state: FraudShieldInvestigationState) -> dict:
         "verdict": record.verdict,
         "threat_category": record.threat_category,
     }
-    summary = f"{record.verdict}: risk {record.score}/100 with {len(record.indicators or [])} warning sign(s)."
+    summary = f"{shown_verdict(record.verdict)}: risk {record.score}/100 with {len(record.indicators or [])} warning sign(s)."
     top = max(record.indicators or [], key=lambda item: item.get("points", 0), default=None)
     verdict["why_agent"] = agent_for_indicator(top, record.sender) if top else ""
     verdict["why"] = top["title"] if top else ""
@@ -308,9 +313,9 @@ def _verdict_agent(state: FraudShieldInvestigationState) -> dict:
         "Malicious": "Overall: this is a scam. Don't click anything.",
         "Suspicious": "Overall: be careful, this looks like a scam.",
         "Needs review": "Overall: something is unusual. A security analyst will take a look.",
-    }.get(record.verdict, "Overall: we found nothing wrong.")
+    }.get(record.verdict, "Overall: we found no warning signs, but we can't be sure it's safe.")
     return {
-        **_step("verdict", summary, record.risk_level != "low", f"{record.verdict} · {record.score}",
+        **_step("verdict", summary, record.risk_level != "low", f"{shown_verdict(record.verdict)} · {record.score}",
                 plain=plain, severe=record.risk_level == "high",
                 raw={"score": record.score, "risk_level": record.risk_level,
                      "signs": [{"code": item["code"], "points": item.get("points", 0)}
@@ -390,6 +395,8 @@ AGENT_OF = {
     "urgency": "language", "mailbox_warning": "language", "hidden_characters": "language", "credential_request": "language", "payment_request": "language",
     "threat": "language", "remote_access_request": "language",
     "scam_pattern": "scam_type", "lookalike_with_request": "verdict",
+    "payroll_change": "scam_type", "bank_change_request": "scam_type", "relative_new_number": "scam_type",
+    "callback_scam": "scam_type", "easy_money_job": "scam_type", "ai_concern": "verdict",
 }
 
 

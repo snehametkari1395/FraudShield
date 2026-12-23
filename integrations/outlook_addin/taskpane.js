@@ -4,7 +4,7 @@
 // email or the server is shown with textContent, never as HTML.
 
 const KEY_SETTING = "fraudshieldApiKey";
-const COLOURS = { "Malicious": "red", "Suspicious": "orange", "Needs review": "gray", "No threats found": "green" };
+const COLOURS = { "Malicious": "red", "Suspicious": "orange", "Needs review": "gray", "No threats found": "gray" };
 
 function $(id) { return document.getElementById(id); }
 

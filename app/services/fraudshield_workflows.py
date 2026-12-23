@@ -342,7 +342,7 @@ def report_status_message(report: SecurityReportRecord) -> str:
     if report.verdict == "Phishing test":
         return "Well spotted! This was a phishing test from your security team. Reporting it was exactly right."
     if report.verdict == "No threats found" and report.status != "Escalated":
-        return "Checked: no warning signs found. The security team may still review it."
+        return "Checked: no warning signs found, but we can't be sure it's safe. The security team may still review it."
     if report.status == "Closed" or report.verdict == "Benign":
         return "Reviewed: the security team found this message safe."
     if report.status == "Escalated" or report.verdict == "Malicious":

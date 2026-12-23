@@ -21,7 +21,7 @@ VERDICT_TEXT = {
     "Malicious": ":red[Scam]",
     "Suspicious": ":orange[Probably a scam]",
     "Needs review": ":gray[Not sure]",
-    "No threats found": ":green[Looked safe]",
+    "No threats found": ":gray[No warning signs]",
 }
 
 

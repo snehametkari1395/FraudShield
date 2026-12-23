@@ -71,6 +71,8 @@ def check_message(message: str, came_as: str = "Email") -> str:
         "risk_level": record.risk_level, "scam_type": threat.get("label", "") if isinstance(threat, dict) else str(threat),
         "reasons": [item.get("title", "") for item in (record.indicators or [])][:8],
         "campaign_id": record.campaign_id,
+        "note": "No threats found means no warning sign was seen, not that the message is safe."
+                if record.verdict == "No threats found" else "",
     }, ensure_ascii=True)
 
 

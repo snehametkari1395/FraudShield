@@ -10,7 +10,7 @@ VERDICTS = {
     "Malicious": ("red", "Scam"),
     "Suspicious": ("orange", "Probably a scam"),
     "Needs review": ("gray", "Not sure"),
-    "No threats found": ("green", "Looks safe"),
+    "No threats found": ("gray", "No warning signs"),
 }
 
 page_header("Scan my Gmail", "Check your latest emails for scams. FraudShield can read your inbox, never change it.")

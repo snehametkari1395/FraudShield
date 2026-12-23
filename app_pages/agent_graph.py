@@ -178,7 +178,7 @@ with compare_tab:
     )
     approaches = [
         ("verified_user", "blue", "Rules and code checks", "Scam verdicts, IBAN checks, lookalike domains",
-         "Fast, free, testable, and attacker text can't change the outcome."),
+         "Fast, free, testable, and attacker text can't talk it out of a warning."),
         ("account_tree", "violet", "Fixed multi-agent workflow (LangGraph)", "Investigating a reported message",
          "The steps are always the same, so they run in parallel and are shown live."),
         ("search", "teal", "RAG (search, then answer)", "Supplier documents and response playbooks",

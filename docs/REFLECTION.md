@@ -51,10 +51,14 @@ with a held-out set written first, my blind spots are in both. Real
 **Prompt injection is reduced, not solved.** Message text is fenced and marked
 untrusted, facts come from code, and outside actions need a human to approve.
 A model can still be steered into a wrong *explanation*. That's why the AI
-second opinion can't change the verdict, and a disagreement is logged for an
-analyst instead of acted on.
+second opinion can never lower a verdict: a disagreement is logged for an
+analyst, and at most it moves a message with no warning signs up to "Needs
+review". An attacker gains nothing by talking the AI into "this is safe".
 
-**Rules miss new tricks.** A plain message with one link from a brand-new
+**Rules miss new tricks.** On 12 subtle scams with no link or urgent words,
+the rules first caught 2 and called 4 clean (docs/EVALUATION.md §1c). New rules
+and the optional AI safety check help, and the app now says "no warning signs",
+never "looks safe". A plain message with one link from a brand-new
 domain and no urgent words still scores low. Zip files aren't opened. The
 attachment check is static, not a sandbox.
 

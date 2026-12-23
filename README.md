@@ -1,8 +1,16 @@
 # FraudShield
 
-FraudShield is a local-first AI security operations platform for staff phishing
-reports, invoice fraud, campaign correlation, supplier intelligence, incident
-response, analyst approval, awareness and management reporting.
+**FraudShield stops fake invoices and changed bank details before a small
+hospital or office pays them.**
+
+A typical case: an email says "we have changed banks, please use the new
+account". FraudShield recognises the pattern, compares the IBAN with the one on
+file for that supplier, blocks the payment, and asks someone to phone the
+supplier on a known number. A person then decides: fraud, or a genuine change.
+
+Everything else supports that: staff check suspicious messages, similar reports
+are grouped into campaigns, and an analyst handles the incident. It is
+self-hosted and works without an AI key.
 
 It also keeps a local document workspace (invoices, contracts, letters) so
 supplier payment details, deadlines and provider history can be checked
@@ -155,9 +163,12 @@ click *Load sample workspace*. The demo's data is reset whenever the app restart
 - Reported email text is passed as untrusted data, never as instructions
 - Local mode without an API key: document search only
 - "Explain with AI" (second opinion) on Quick check: the AI explains the
-  verdict in plain words and says whether it agrees. It can't change the
-  verdict; when it disagrees, the disagreement goes to the audit log for an
-  analyst
+  verdict in plain words and says whether it agrees. Disagreements go to the
+  audit log for an analyst. If the checks found nothing but the AI sees a scam,
+  the answer goes up to "Needs review"; the AI can never lower a verdict
+- AI safety check (off by default; Developer settings → Model): the AI also
+  reads messages where the checks found nothing. Their text is then sent to the
+  AI provider. Never used for mailbox scans or personal checks
 - "How the agents work" page: both LangGraph graphs drawn from the code, the
   tools each one uses, and when FraudShield uses rules, a fixed workflow, RAG
   or an agent

@@ -16,6 +16,7 @@ from app.services.fraudshield import (
     update_incident_action,
 )
 from app.services.fraudshield_workflows import list_payment_checks, money_protected
+from app.services.plain_answer import shown_verdict
 from app.services.threat_classifier import THREAT_TYPES, label_for
 
 user = st.session_state.authenticated_user
@@ -30,7 +31,7 @@ def utc(value: datetime) -> datetime:
 
 
 def verdict_color(verdict: str) -> str:
-    return VERDICT_COLORS.get(verdict, "green" if verdict in {"No threats found", "Benign"} else "gray")
+    return VERDICT_COLORS.get(verdict, "green" if verdict == "Benign" else "gray")
 
 
 now = datetime.now(timezone.utc)
@@ -266,7 +267,7 @@ def live_feed():
         st.badge("Live", icon=":material/radio_button_checked:", color="green")
     for report in latest:
         with st.container(horizontal=True, vertical_alignment="top"):
-            st.badge(report.verdict, color=verdict_color(report.verdict), width="content")
+            st.badge(shown_verdict(report.verdict), color=verdict_color(report.verdict), width="content")
             with st.container(gap=None, width="stretch"):
                 st.text(report.subject or "(no subject)")
                 parts = [defang_url(report.sender) if report.sender else "unknown sender"]
@@ -306,7 +307,7 @@ with table_column, st.container(border=True, height="stretch"):
             "Time": utc(r.created_at).strftime("%d %b %H:%M"),
             "Message": r.subject or "(no subject)",
             "Type": label_for(r.threat_category) if r.threat_category in THREAT_TYPES else r.report_type,
-            "Verdict": f"● {r.verdict}",
+            "Verdict": f"● {shown_verdict(r.verdict)}",
             "Risk": r.score,
         }
         for r in reports[:12]

@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import pandas as pd
 import streamlit as st
 
+from app.services.plain_answer import shown_verdict
 from app.services.threat_log import (
     defang, delete_saved_search, filter_threat_log, save_search, saved_searches,
     search_threat_log, shown_status, threat_log_csv, threat_log_rows, when_label,
@@ -119,7 +120,8 @@ st.text_input(
 )
 with st.container(border=True, key="tl_filters"):
     with st.container(horizontal=True, vertical_alignment="bottom"):
-        st.selectbox("Verdict", choices["tl_verdict"], key="tl_verdict", on_change=first_page)
+        st.selectbox("Verdict", choices["tl_verdict"], key="tl_verdict", on_change=first_page,
+                     format_func=shown_verdict)
         st.selectbox("Threat type", choices["tl_type"], key="tl_type", on_change=first_page)
         st.selectbox("Department", choices["tl_dept"], key="tl_dept", on_change=first_page)
         st.selectbox(":material/calendar_today: Date", choices["tl_period"], key="tl_period", on_change=first_page)
@@ -156,7 +158,7 @@ stats = [
     ("malicious", ":material/gpp_bad:", "red", "Malicious", count(shown, {"Malicious"}), {"Malicious"}, "inverse"),
     ("suspicious", ":material/warning:", "orange", "Suspicious", count(shown, {"Suspicious", "Needs review"}),
      {"Suspicious", "Needs review"}, "inverse"),
-    ("clean", ":material/verified_user:", "green", "Clean", count(shown, {"No threats found"}), {"No threats found"},
+    ("clean", ":material/search_check:", "gray", "No warning signs", count(shown, {"No threats found"}), {"No threats found"},
      "normal"),
 ]
 with st.container(horizontal=True, key="tl_stats"):
@@ -199,9 +201,9 @@ st.session_state.tl_page = min(st.session_state.tl_page, pages - 1)
 first = st.session_state.tl_page * PAGE_SIZE
 page_rows = shown[first:first + PAGE_SIZE]
 
-VERDICTS = ["Malicious", "Suspicious", "Needs review", "No threats found", "Phishing test"]
+VERDICTS = ["Malicious", "Suspicious", "Needs review", shown_verdict("No threats found"), "Phishing test"]
 VERDICT_COLOURS = [colours["red"] + "40", colours["orange"] + "40", colours["orange"] + "40",
-                   colours["green"] + "40", colours["blue"] + "40"]
+                   colours["gray"] + "40", colours["blue"] + "40"]
 STATUSES = ["Open", "Needs review", "User clicked", "Escalated", "Resolved"]
 STATUS_COLOURS = [colours["green"] + "33", colours["orange"] + "40", colours["red"] + "40",
                   colours["red"] + "40", colours["gray"] + "40"]
@@ -215,7 +217,7 @@ with st.container(border=True, key="tl_results"):
             "Message": row["Subject"] or f"({row['Channel']} without a subject)",
             "Sender domain": defang(row["Sender domain"]) or "—",
             "Threat type": [row["Type"]] if row["Type"] else [],
-            "Verdict": [row["Verdict"]],
+            "Verdict": [shown_verdict(row["Verdict"])],
             "Department": row["Department"],
             "Status": [shown_status(row)],
             "": ":material/open_in_new:" if "investigation" in links else "",
