@@ -299,8 +299,12 @@ of a fact. Every response action needs analyst approval.
   vectors, not model embeddings.
 - **The attachment check is static.** It reads files without running them; it
   isn't a sandbox, so a well-hidden harmful file can still pass.
-- **Integrations are tested with fakes, not real accounts.** The Outlook
-  add-in, Gmail add-on, Gmail scan, Microsoft 365 and Google Workspace scans,
+- **The Gmail scan was tested once with a real inbox** (23 December 2026,
+  read-only): it checked 20 emails and flagged 12. All 12 passed SPF, DKIM and
+  DMARC, and most were flagged for wording such as "log in" next to a link, so
+  many are probably false alarms. They haven't been reviewed one by one.
+- **The other integrations are tested with fakes, not real accounts.** The
+  Outlook add-in, Gmail add-on, Microsoft 365 and Google Workspace scans,
   Telegram bot and
   Google/Microsoft sign-in need your own accounts and keys
   (docs/INTEGRATIONS.md). The Outlook panel and the webhook were run locally

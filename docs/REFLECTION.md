@@ -70,8 +70,13 @@ need tenant isolation first.
 vision model, so the image leaves the machine (after consent, with EXIF
 removed). QR codes are read locally. A local OCR model would remove this.
 
-**Integrations are tested with fakes.** Outlook, Gmail, Microsoft 365,
-Telegram and SSO need real tenants I don't have; their code paths are covered
+**The first real inbox showed too many warnings.** The Gmail scan flagged 12 of
+20 emails, although all 12 passed the sender checks. Real account notices use the
+same words as phishing. Next: count wording less when the sender is verified and
+the links go to the sender's own domain, then measure again on real phishing.
+
+**The other integrations are tested with fakes.** Outlook, the Gmail add-on,
+Microsoft 365, Telegram and SSO need real tenants I don't have; their code paths are covered
 by tests with fake APIs only.
 
 **Edge cases handled:** empty or oversized uploads, non-images renamed as

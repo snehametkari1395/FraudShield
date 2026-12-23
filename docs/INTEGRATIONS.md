@@ -179,7 +179,11 @@ never-seen file shows as unknown. Test and evaluation runs never look up.
 
 ## What hasn't been tested live
 
-The Outlook add-in, Gmail add-on, Gmail scan, Microsoft 365 and Google Workspace scans, Telegram bot
+The Gmail scan was run once against a real inbox on 23 December 2026: sign-in, read-only access and
+scanning 20 emails worked. It runs only where the browser is on the same computer as FraudShield, so
+not on the hosted demo.
+
+The Outlook add-in, Gmail add-on, Microsoft 365 and Google Workspace scans, Telegram bot
 and Google/Microsoft sign-in were tested with automated tests and fakes, not
 against real Microsoft, Google or Telegram accounts, because that needs your
 own accounts and keys. The Outlook panel was also run for real in a browser
