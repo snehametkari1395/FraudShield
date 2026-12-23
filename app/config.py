@@ -68,9 +68,10 @@ LOCAL_CHAT_MODEL = os.getenv("LOCAL_CHAT_MODEL", "llama3.1")
 LOCAL_CHAT_MODEL_OPTIONS = _model_list("LOCAL_CHAT_MODEL_OPTIONS", LOCAL_CHAT_MODEL, [])
 VISION_MODEL = (os.getenv("OPENROUTER_VISION_MODEL", CHAT_MODEL) if USES_OPENROUTER
                 else os.getenv("OPENAI_VISION_MODEL", "gpt-6.3-astra"))
-VOICE_MODEL = os.getenv("OPENAI_VOICE_MODEL", "gpt-live-1.2")
-IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.6-sunburst")
-EMBEDDING_MODEL = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
+# Speech to text for voice questions. OpenRouter has no transcription, so voice
+# input needs a direct OpenAI key.
+VOICE_MODEL = os.getenv("OPENAI_TRANSCRIBE_MODEL", "whisper-1")
+VOICE_AVAILABLE = bool(OPENAI_API_KEY) and not USES_OPENROUTER
 SAFE_BROWSING_API_KEY = os.getenv("GOOGLE_SAFE_BROWSING_API_KEY", "")
 DATABASE_URL = _env("FRAUDSHIELD_DB_URL") or f"sqlite:///./{local_path('fraudshield.db')}"
 REDIS_URL = os.getenv("REDIS_URL", "")

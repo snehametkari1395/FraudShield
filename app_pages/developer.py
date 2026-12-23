@@ -26,11 +26,8 @@ from app.config import (
     LOCAL_LLM_BASE_URL,
     OPENAI_CHAT_MODEL_OPTIONS,
     OPENAI_PROVIDER_LABEL,
-    IMAGE_MODEL,
     LANGSMITH_API_KEY,
     LANGSMITH_PROJECT,
-    VISION_MODEL,
-    VOICE_MODEL,
 )
 from app.services.documents import (
     list_action_drafts,

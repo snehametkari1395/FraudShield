@@ -121,7 +121,7 @@ click *Load sample workspace*. The demo's data is reset whenever the app restart
 - Supplier records with known domains and IBANs
 - Payment-request check: unknown supplier, invalid or changed IBAN, lookalike
   sender domain, unusual amount
-- Fraud & payments page: a blocked payment shows what changed (bank details
+- Invoices & suppliers page: a blocked payment shows what changed (bank details
   on file vs on the invoice), a phone-verification task, and two decisions:
   "Confirm fraud" (blocks the sender, opens an incident) or "Change is genuine"
   (adds the new IBAN to the supplier). Bank detail history per supplier
@@ -221,7 +221,7 @@ click *Load sample workspace*. The demo's data is reset whenever the app restart
   your own scam checks and a Family Guardian contact. Guardian alerts are
   recorded on screen only; nothing is sent
 - Light and dark mode (Settings menu, top right)
-- Settings: model provider (OpenAI, Claude or a local OpenAI-compatible model
+- Developer settings: model provider (OpenAI, Claude or a local OpenAI-compatible model
   such as Ollama), temperature, max tokens, a switch per assistant tool, the
   system prompt, daily token and monthly cost limits, usage, evaluation,
   audit, users and roles
@@ -322,7 +322,7 @@ py -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` to `.env` to enable the AI assistant
+Add `OPENAI_API_KEY` (an OpenAI or OpenRouter key) or `ANTHROPIC_API_KEY` to `.env` to enable the AI assistant
 and document extraction. Everything else works without a key. Start the UI:
 
 ```powershell
@@ -380,12 +380,16 @@ Tables are created on first start.
 
 
 The first account you create becomes Admin; later sign-ups start as Staff.
-To try everything quickly, open the Security dashboard as Admin and click
-"Load demo scenario".
+To try everything quickly, open *Guided tour* and click *Load sample workspace*
+(or, on an empty Overview, *Load demo scenario*).
 
 ## Model configuration
 
 Model IDs are configurable in `.env`:
+
+- An `OPENAI_API_KEY` starting with `sk-or-` is an OpenRouter key: requests go
+  to OpenRouter and `OPENROUTER_CHAT_MODEL` (default
+  `anthropic/claude-sonnet-5.5`) is used
 
 - `OPENAI_CHAT_MODEL=gpt-6.3-astra` (the picker also offers `gpt-6.2-sol`,
   `gpt-6.1-terra` and `gpt-6-luna`)
@@ -393,8 +397,9 @@ Model IDs are configurable in `.env`:
   `claude-sonnet-5-5`, `claude-haiku-5-5` and `claude-fable-5-2`)
 - `OPENAI_CHAT_MODEL_OPTIONS` / `ANTHROPIC_CHAT_MODEL_OPTIONS`: optional
   comma-separated extra choices for the model picker
-- `OPENAI_VISION_MODEL=gpt-6.3-astra`, `OPENAI_VOICE_MODEL=gpt-live-1.2`,
-  `OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst`
+- `OPENAI_VISION_MODEL=gpt-6.3-astra` (reading screenshots) and
+  `OPENAI_TRANSCRIBE_MODEL=whisper-1` (voice questions; needs a direct OpenAI key,
+  OpenRouter has no speech to text)
 
 - `LOCAL_LLM_BASE_URL` (for example `http://localhost:11434/v1` for Ollama)
   and `LOCAL_CHAT_MODEL=llama3.1` add a "Local" provider that needs no key
@@ -412,20 +417,20 @@ account.
 |---|---|---|
 | Easy | LLM critique (usability, security, prompts) | [docs/CRITIQUE.md](docs/CRITIQUE.md) |
 | Easy | Agent personality | Assistant → Chat preferences → Response style |
-| Easy | Choose from a list of LLMs | Assistant → Chat preferences → AI model; System settings → Models |
-| Easy | Model settings (temperature, max tokens) | System settings → Models |
+| Easy | Choose from a list of LLMs | Assistant → Chat preferences → AI model; Developer settings → Model |
+| Easy | Model settings (temperature, max tokens) | Developer settings → Model |
 | Easy | Interactive help | Assistant → Help guide (offline topic matcher, `app/services/help_guide.py`) |
 | Medium | Token usage and cost | Admin → AI usage: per day, model, person and feature, with limits (recorded on every chat call) |
 | Medium | Short/long-term memory | LangGraph checkpointer per thread (PostgreSQL, or SQLite locally); provider history and feedback lessons persist |
 | Medium | External-API tool | Google Safe Browsing URL reputation and RDAP domain-age tools |
 | Medium | Authentication and personalisation | Local accounts, roles, TOTP MFA, per-user feedback lessons, response style |
 | Medium | Response rating feedback loop | Helpful / Needs improvement (with comment) under each answer |
-| Medium | 5+ tools with enable/disable UI | 16 tools, toggled in Assistant → Chat tools or System settings → Tools |
-| Medium | Multi-model support | OpenAI and Anthropic (Claude) providers |
+| Medium | 5+ tools with enable/disable UI | 16 tools, toggled in Assistant → Chat tools or Developer settings → Tools |
+| Medium | Multi-model support | OpenAI, OpenRouter (Claude), Anthropic and a local OpenAI-compatible model |
 | Medium | Security guards; separate developer settings | Prompt-injection check, upload signature validation, consent gate, human approval for external actions |
 | Hard | Agentic RAG | `search_documents` reports retrieval quality; the agent reformulates and searches again when results are weak |
 | Hard | Observability | LangSmith tracing when `LANGSMITH_API_KEY` is set; local token/latency/cost metrics |
-| Hard | Evaluation report (Ragas) | [docs/EVALUATION.md](docs/EVALUATION.md), System settings → Evaluation |
+| Hard | Evaluation report (Ragas) | [docs/EVALUATION.md](docs/EVALUATION.md), Developer settings → Evaluation |
 | Hard | Agent that learns from feedback | Poorly rated questions and comments become prompt lessons for that user |
 | Hard | External data enrichment | Safe Browsing and RDAP lookups during investigations and chat |
 | Extra | Assistant answer evaluation | Right tool, key facts, injection resistance, Ragas faithfulness: [docs/EVALUATION.md](docs/EVALUATION.md) §5 |
@@ -439,7 +444,7 @@ account.
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-The tests use an in-memory SQLite database. To run the same tests against
+Each test uses its own temporary SQLite file. To run the same tests against
 PostgreSQL, point them at an empty test database:
 
 ```powershell

@@ -6,12 +6,14 @@ import streamlit as st
 from app.config import (
     ANTHROPIC_CHAT_MODEL,
     CHAT_MODEL,
-    EMBEDDING_MODEL,
-    IMAGE_MODEL,
+    LOCAL_CHAT_MODEL,
     LOCAL_CHAT_MODEL_OPTIONS,
     LOCAL_LLM_BASE_URL,
+    OPENAI_PROVIDER_LABEL,
     VISION_MODEL,
+    VOICE_AVAILABLE,
     VOICE_MODEL,
+    openai_model,
 )
 from app.services.app_settings import get_settings
 from app.services.chat_agent import available_providers, default_model_name
@@ -64,25 +66,39 @@ saved = get_settings()
 providers = available_providers()
 copilot_provider = saved["chat_provider"] if saved["chat_provider"] in providers else (providers[0] if providers else "")
 copilot_model = saved["chat_model"] or (default_model_name(copilot_provider) if copilot_provider else "")
+# Internally the OpenAI-style client is called "OpenAI"; with an OpenRouter key it talks to OpenRouter.
+names = {"OpenAI": OPENAI_PROVIDER_LABEL, "Anthropic": "Anthropic", "Local": "Local model"}
+connected = set(providers)
 models = [
     {"Use": "Assistant (chosen in Settings)", "Model": copilot_model or "No provider connected",
-     "Provider": copilot_provider or "—"},
-    {"Use": "Assistant default · Anthropic", "Model": ANTHROPIC_CHAT_MODEL, "Provider": "Anthropic"},
-    {"Use": "Assistant default · OpenAI", "Model": CHAT_MODEL, "Provider": "OpenAI"},
-    {"Use": "Reading images and scans", "Model": VISION_MODEL, "Provider": "OpenAI"},
-    {"Use": "Voice input", "Model": VOICE_MODEL, "Provider": "OpenAI"},
-    {"Use": "Image generation", "Model": IMAGE_MODEL, "Provider": "OpenAI"},
-    {"Use": "Document search (embeddings)", "Model": EMBEDDING_MODEL, "Provider": "OpenAI"},
+     "Provider": names.get(copilot_provider, "—"), "Connected": bool(copilot_provider)},
+    {"Use": "Assistant · Anthropic", "Model": ANTHROPIC_CHAT_MODEL, "Provider": "Anthropic",
+     "Connected": "Anthropic" in connected},
+    {"Use": f"Assistant · {OPENAI_PROVIDER_LABEL}", "Model": openai_model(CHAT_MODEL),
+     "Provider": OPENAI_PROVIDER_LABEL, "Connected": "OpenAI" in connected},
 ]
-connected = set(providers)
-for row in models:
-    row["Connected"] = row["Provider"] in connected
+if LOCAL_LLM_BASE_URL:
+    models.append({"Use": "Assistant · local model", "Model": LOCAL_CHAT_MODEL, "Provider": "Local model",
+                   "Connected": True})
+models += [
+    # Same rule as app/services/llm_structured.py: Claude when an Anthropic key is set.
+    {"Use": "Second opinion on a verdict, reading screenshots",
+     "Model": ANTHROPIC_CHAT_MODEL if "Anthropic" in connected else openai_model(VISION_MODEL),
+     "Provider": "Anthropic" if "Anthropic" in connected else OPENAI_PROVIDER_LABEL,
+     "Connected": bool({"Anthropic", "OpenAI"} & connected)},
+    {"Use": "Voice questions (speech to text)", "Model": VOICE_MODEL, "Provider": "OpenAI",
+     "Connected": VOICE_AVAILABLE},
+    {"Use": "Scam detection, document search, QR codes", "Model": "No AI model (rules and local search)",
+     "Provider": "This machine", "Connected": True},
+]
 st.dataframe(
     models,
     hide_index=True,
-    column_config={"Connected": st.column_config.CheckboxColumn("API key set")},
+    column_config={"Connected": st.column_config.CheckboxColumn("Ready")},
     alt="AI models FraudShield uses for each task, with their provider",
 )
+if "OpenAI" in connected and not VOICE_AVAILABLE:
+    st.caption("Voice questions need a direct OpenAI key: OpenRouter does not offer speech to text.")
 
 # ---- Activity ------------------------------------------------------------------------
 days = st.segmented_control("Period", [7, 30, 90], default=30, format_func=lambda d: f"Last {d} days",

@@ -8,7 +8,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from app.config import CHAT_MODEL, IMAGE_MODEL, OPENAI_API_KEY, VISION_MODEL, VOICE_MODEL
+from app.config import CHAT_MODEL, OPENAI_API_KEY, VISION_MODEL, VOICE_AVAILABLE, VOICE_MODEL, openai_model
 from app.db import initialize_database
 from app.services.chat_agent import ask_agent
 from app.services.documents import (
@@ -136,10 +136,9 @@ def health():
 @app.get("/models")
 def models():
     return {
-        "chat": CHAT_MODEL,
-        "vision": VISION_MODEL,
-        "voice": VOICE_MODEL,
-        "image": IMAGE_MODEL,
+        "chat": openai_model(CHAT_MODEL),
+        "vision": openai_model(VISION_MODEL),
+        "voice": VOICE_MODEL if VOICE_AVAILABLE else None,
     }
 
 

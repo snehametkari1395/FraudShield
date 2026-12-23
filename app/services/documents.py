@@ -19,7 +19,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy import update as sql_update
 from sqlalchemy.orm import defer
 
-from app.config import EMBEDDING_MODEL, OPENAI_API_KEY, VISION_MODEL, openai_client_options, openai_model
+from app.config import OPENAI_API_KEY, VISION_MODEL, openai_client_options, openai_model
 from app.db import SessionLocal
 from app.models import (
     ActionDraftRecord,
@@ -1273,6 +1273,13 @@ def get_budget_forecast(months_ahead: int = 3) -> list[dict[str, str | float]]:
     return forecast
 
 
+def provider_label(provider: str) -> str:
+    """Name the service that really answered: an OpenAI-style call with an OpenRouter key went to OpenRouter."""
+    from app.config import OPENAI_PROVIDER_LABEL
+
+    return OPENAI_PROVIDER_LABEL if provider == "OpenAI" else provider
+
+
 def record_model_usage(
     model: str,
     operation: str,
@@ -1288,7 +1295,7 @@ def record_model_usage(
             ModelUsageRecord(
                 model=model[:100],
                 operation=operation[:40],
-                provider=provider[:40],
+                provider=provider_label(provider)[:40],
                 username=username[:100],
                 input_tokens=max(0, input_tokens),
                 output_tokens=max(0, output_tokens),

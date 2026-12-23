@@ -87,6 +87,14 @@ def call_cost(row: ModelUsageRecord, local_models: set[str] | None = None) -> fl
     return (row.input_tokens * price_in + row.output_tokens * price_out) / 1_000_000
 
 
+def _shown_provider(provider: str | None, model: str) -> str:
+    # Older rows say "OpenAI" for calls that went through OpenRouter; its model names
+    # carry a vendor prefix such as "anthropic/claude-sonnet-5.5".
+    if provider == "OpenAI" and "/" in (model or ""):
+        return "OpenRouter"
+    return provider or "Unknown"
+
+
 def usage_rows(days: int = 30, now: datetime | None = None, local_models: set[str] | None = None) -> list[dict]:
     """Every model call in the last ``days`` days, newest first, with its cost."""
     now = now or datetime.now(timezone.utc)
@@ -97,7 +105,7 @@ def usage_rows(days: int = 30, now: datetime | None = None, local_models: set[st
             "time": _utc(row.created_at),
             "day": _utc(row.created_at).date(),
             "model": row.model,
-            "provider": row.provider or "Unknown",
+            "provider": _shown_provider(row.provider, row.model),
             "person": row.username or "Unknown",
             "feature": row.operation,
             "input_tokens": row.input_tokens,

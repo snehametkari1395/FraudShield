@@ -13,6 +13,8 @@ from app.config import (
     OPENAI_API_KEY,
     OPENAI_CHAT_MODEL_OPTIONS,
     OPENAI_PROVIDER_LABEL,
+    VOICE_AVAILABLE,
+    VOICE_MODEL,
 )
 from app.services.chat_agent import (
     answer_locally,
@@ -149,7 +151,7 @@ if provider_keys:
         )
         st.caption(
             "Temperature and token limits are managed by an administrator in "
-            "System settings."
+            "Developer settings."
         )
 else:
     use_ai = False
@@ -171,7 +173,7 @@ with st.expander("Chat tools", icon=":material/handyman:", key="chat_row_tools")
     st.session_state.chat_enabled_tools = enabled
 
 with st.expander("Voice input", icon=":material/mic:", key="chat_row_voice"):
-    if OPENAI_API_KEY:
+    if VOICE_AVAILABLE:
         voice_consent = st.checkbox(
             "Send recorded audio to OpenAI for transcription",
             key="voice_transcription_consent",
@@ -184,7 +186,7 @@ with st.expander("Voice input", icon=":material/mic:", key="chat_row_voice"):
             if st.button("Transcribe and ask", type="primary"):
                 try:
                     transcription = OpenAI(api_key=OPENAI_API_KEY).audio.transcriptions.create(
-                        model="whisper-1",
+                        model=VOICE_MODEL,
                         file=(recorded_audio.name, recorded_audio.getvalue()),
                     )
                     st.session_state.pending_question = transcription.text
@@ -195,7 +197,8 @@ with st.expander("Voice input", icon=":material/mic:", key="chat_row_voice"):
                         icon=":material/error:",
                     )
     else:
-        st.caption("Configure OPENAI_API_KEY to enable optional voice transcription.")
+        st.caption("Voice questions need a direct OpenAI key (OPENAI_API_KEY). "
+                   "OpenRouter keys don't offer speech to text.")
 
 suggestions = [
     "What high-risk reports need review?",
