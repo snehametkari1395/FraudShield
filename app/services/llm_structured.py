@@ -11,7 +11,7 @@ import base64
 import time
 from typing import TypeVar
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.config import ANTHROPIC_API_KEY, ANTHROPIC_CHAT_MODEL, OPENAI_API_KEY, VISION_MODEL
 
@@ -103,6 +103,11 @@ def structured_call(blocks: list[tuple[str, object]], schema: type[T], *, operat
     if not provider:
         raise NoAiProvider("No AI key is set.")
     check_usage_limits()
-    if provider == "Anthropic":
-        return _claude(blocks, schema, operation, username, effort, max_tokens)
-    return _openai(blocks, schema, operation, username)
+    try:
+        if provider == "Anthropic":
+            return _claude(blocks, schema, operation, username, effort, max_tokens)
+        return _openai(blocks, schema, operation, username)
+    except ValidationError as error:
+        # The schema itself is sent through the provider's structured-output parameter;
+        # this catches answers that break the model's own rules (strict types, cross-field checks).
+        raise AiDeclined("The AI answer did not pass validation.") from error

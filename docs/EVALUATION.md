@@ -17,6 +17,14 @@ aside**. Changes were tuned only on a separate **practice set**, and the test
 set was run once at the end. A score on questions used for tuning would only
 show that the tuning worked, not that the system works on new messages.
 
+## Keeping these numbers honest over time
+
+The scores below are stored with a minimum for each in `evals/baseline.json`.
+`python -m app.services.eval_gate` re-runs the free evaluations and exits with
+an error if a score falls below its minimum or the test set changed version.
+CI runs it on every push and weekly; the billed Assistant run is a manual CI
+job (README → Tests → Release gate).
+
 ## 1. Scam detection (held-out test set)
 
 Dataset `2026-12-v2`: 96 labelled synthetic messages (56 scams, 40 safe;

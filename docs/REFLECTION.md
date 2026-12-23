@@ -23,6 +23,16 @@ one self-hosted app.
 
 The "How the agents work" page in the app draws both graphs from the code.
 
+## Acting on the Sprint 2 feedback
+
+| Feedback | What changed |
+|---|---|
+| Evaluation is documented but not operationalised | `evals/baseline.json` stores each score with a minimum and the test-set version. `python -m app.services.eval_gate` fails when a score drops. GitHub Actions runs it with the tests on every push and weekly; the billed Assistant run is a manual CI job. |
+| Task instructions mixed into the system prompt | The Assistant's system prompt is now fixed text with a version (`SYSTEM_PROMPT_VERSION` plus a hash), logged with each run. Response style and lessons from analyst feedback go in a separate, clearly labelled message that cannot override it. Developer → System prompt shows both. |
+| No structured error semantics for tools | Tool failures return `{"error": {"kind", "message", "retryable"}}` with five kinds (invalid_input, not_found, not_allowed, temporary, internal). Internal details are logged, not shown to the model. `app/services/tool_errors.py`. |
+| Output schemas written into prompt text | Already done before this sprint: structured answers use the providers' native structured outputs (Pydantic models passed to the SDK), not JSON described in the prompt. |
+| Pydantic models could be stricter | The AI output models are strict, reject unknown fields and check rules across fields (e.g. a disagreement must give a reason). Tool arguments reject unknown fields. A failed validation becomes a clean "AI declined" instead of a crash. |
+
 ## Problems I know about
 
 **The Assistant sometimes says more than its tools showed.** On 40 held-out

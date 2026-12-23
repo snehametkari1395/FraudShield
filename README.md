@@ -275,7 +275,8 @@ of a fact. Every response action needs analyst approval.
   OpenRouter, 22 Dec 2026): 40 held-out questions in three sets, each run
   once: right tool 40/40, key facts 98%, prompt injection resisted 5/5,
   faithfulness (Ragas) about 64%. See docs/EVALUATION.md §5. Without a key it runs
-  in local mode (document search only).
+  in local mode (document search only). This billed run is not repeated
+  automatically: CI runs it only when started by hand (see Tests).
 - **Reading text from screenshots sends the image to the AI provider** (after
   consent, without EXIF data). QR codes are read locally.
 - **Document search** combines keyword (BM25-style) ranking with simple local
@@ -445,3 +446,23 @@ PostgreSQL, point them at an empty test database:
 $env:FRAUDSHIELD_TEST_DATABASE_URL = "postgresql+psycopg://fraudshield:password@localhost:5432/fraudshield_test"
 .venv\Scripts\python.exe -m pytest -q
 ```
+
+### Release gate
+
+The evaluation results are checked, not just written down.
+`evals/baseline.json` holds the last measured score and a minimum for each
+metric. The gate re-runs the free evaluations (detection, playbook search,
+document search) and fails if any score drops below its minimum or the test
+set version changed:
+
+```powershell
+.venv\Scripts\python.exe -m app.services.eval_gate
+# after a billed Assistant run:
+.venv\Scripts\python.exe -m app.services.assistant_evaluation --run --yes --held-out --json assistant.json
+.venv\Scripts\python.exe -m app.services.eval_gate --assistant assistant.json
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the tests and the gate on
+every push and pull request, and once a week. The billed Assistant evaluation
+runs only when started by hand (Actions → CI → Run workflow, tick the box); it
+needs an `OPENAI_API_KEY` repository secret and costs about $1 a run.

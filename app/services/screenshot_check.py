@@ -12,7 +12,7 @@ from __future__ import annotations
 import io
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 MAX_SIDE = 1568            # longest side sent to the model; larger images only cost more
@@ -35,9 +35,20 @@ NoVisionModel = NoAiProvider  # kept for callers: "no AI key, so only QR codes c
 
 
 class ScreenshotText(BaseModel):
+    # Strict: no type coercion and no unknown fields (see second_opinion.SecondOpinion).
+    model_config = ConfigDict(strict=True, extra="forbid")
+
     text: str = Field(default="", description="The message text, exactly as shown")
     sender: str = Field(default="", description="Sender name, number or address, if visible")
-    channel: Literal["SMS", "WhatsApp", "Email", "Social media", "Letter", "Website", "Other"] = "Other"
+    channel: Literal["SMS", "WhatsApp", "Email", "Social media", "Letter", "Website", "Other"] = Field(
+        default="Other", description="Which app or channel the message looks like")
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "ScreenshotText":
+        # A sender without any message text means the model read a header and nothing else.
+        if self.sender.strip() and not self.text.strip():
+            raise ValueError("a sender was given but no message text")
+        return self
 
 
 def prepare_image(data: bytes) -> tuple[bytes, str]:

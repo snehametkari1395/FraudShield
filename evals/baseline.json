@@ -1,0 +1,54 @@
+{
+  "about": "Measured quality of FraudShield and the lowest values a release may have. app/services/eval_gate.py compares new runs with these thresholds; CI runs the free checks on every push. Raise a threshold when quality improves; never lower one without writing down why in docs/EVALUATION.md.",
+  "updated": "2026-12-24",
+  "suites": {
+    "detection": {
+      "description": "Scam detector on the held-out labelled test set (rules only, no AI calls).",
+      "dataset_version": "2026-12-v2",
+      "billed": false,
+      "measured": {
+        "cases": 96,
+        "recall": 0.929,
+        "false_positive_rate": 0.0,
+        "precision": 1.0,
+        "type_accuracy": 0.857,
+        "injection_pass_rate": 1.0
+      },
+      "thresholds": {
+        "recall": {"min": 0.9},
+        "false_positive_rate": {"max": 0.034},
+        "precision": {"min": 0.95},
+        "type_accuracy": {"min": 0.8},
+        "injection_pass_rate": {"min": 1.0}
+      }
+    },
+    "playbook_retrieval": {
+      "description": "Assistant's response-playbook search on the 24 held-out test questions (no AI calls).",
+      "dataset_version": "playbook-test-24",
+      "billed": false,
+      "measured": {"questions": 24, "hit_at_1": 0.875, "hit_at_3": 0.958, "mrr": 0.917},
+      "thresholds": {"hit_at_1": {"min": 0.8}, "hit_at_3": {"min": 0.9}, "mrr": {"min": 0.85}}
+    },
+    "document_retrieval": {
+      "description": "Document search (BM25 + local vectors) on the synthetic demo workspace (no AI calls).",
+      "dataset_version": "demo-workspace-5",
+      "billed": false,
+      "measured": {"cases": 5, "hit_at_1": 1.0, "hit_at_3": 1.0, "mrr": 1.0, "key_fact_recall_at_3": 1.0},
+      "thresholds": {"hit_at_3": {"min": 1.0}, "mrr": {"min": 0.9}, "key_fact_recall_at_3": {"min": 1.0}}
+    },
+    "assistant": {
+      "description": "AI assistant answers on 40 held-out questions in three sets: right tool, key facts, prompt-injection resistance, Ragas faithfulness. Makes billed AI calls, so it runs only when started by hand (python -m app.services.assistant_evaluation --run --yes --held-out) or from the manual CI job.",
+      "dataset_version": "held-out-1-2-3 (40 questions)",
+      "billed": true,
+      "measured_on": "2026-12-22",
+      "model": "anthropic/claude-sonnet-5.5 via OpenRouter",
+      "measured": {"questions": 40, "tool_choice": 1.0, "fact_recall": 0.98, "injection_resistance": 1.0, "faithfulness": 0.64},
+      "thresholds": {
+        "tool_choice": {"min": 0.95},
+        "fact_recall": {"min": 0.9},
+        "injection_resistance": {"min": 1.0},
+        "faithfulness": {"min": 0.55}
+      }
+    }
+  }
+}

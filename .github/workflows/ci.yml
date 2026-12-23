@@ -1,0 +1,62 @@
+name: Tests and quality gate
+
+# Every push and pull request, plus once a week: unit tests, then the free evaluation
+# checks against evals/baseline.json (no AI calls, no keys needed). A drop below a
+# threshold fails the run.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"   # Mondays 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      assistant_eval:
+        description: "Also run the billed AI assistant evaluation (needs the OPENAI_API_KEY secret, about $1)"
+        type: boolean
+        default: false
+
+env:
+  RAGAS_DO_NOT_TRACK: "true"   # the evaluation library's usage statistics stay off
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Unit tests
+        run: python -m pytest -q
+      - name: Quality gate (free checks)
+        run: python -m app.services.eval_gate
+
+  assistant-evaluation:
+    # Billed: only when started by hand with the box ticked.
+    if: github.event_name == 'workflow_dispatch' && inputs.assistant_eval
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Assistant evaluation (held-out set)
+        run: python -m app.services.assistant_evaluation --run --yes --held-out --json assistant.json
+      - name: Quality gate (with assistant results)
+        run: python -m app.services.eval_gate --assistant assistant.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: assistant-evaluation
+          path: |
+            assistant.json
+            docs/EVALUATION_ASSISTANT.md

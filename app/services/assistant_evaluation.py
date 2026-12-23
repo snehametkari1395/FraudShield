@@ -389,5 +389,8 @@ if __name__ == "__main__":
     result = run_assistant_evaluation(cases, judge="--no-judge" not in sys.argv, label=label)
     out = Path(__file__).resolve().parents[2] / "docs" / name
     out.write_text(report_markdown(result), encoding="utf-8")
-    print(json.dumps({key: value for key, value in result.items() if key != "rows"}, indent=2))
+    summary = {key: value for key, value in result.items() if key != "rows"}
+    if "--json" in sys.argv:  # for the release gate: python -m app.services.eval_gate --assistant FILE
+        Path(sys.argv[sys.argv.index("--json") + 1]).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(json.dumps(summary, indent=2))
     print(f"Report written to {out}")

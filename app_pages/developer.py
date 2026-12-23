@@ -12,7 +12,9 @@ from app.services.app_settings import get_settings, save_settings
 from app.services.chat_agent import (
     TOOL_ACTIVITY,
     TOOL_LABELS,
-    _build_system_prompt,
+    SYSTEM_PROMPT,
+    session_preferences,
+    system_prompt_fingerprint,
     available_providers,
     default_model_name,
 )
@@ -202,10 +204,14 @@ with tabs[2]:
         "The instructions the assistant receives before every conversation. Read-only here; it is "
         "kept in code so every change is reviewed."
     )
-    prompt = _build_system_prompt(st.session_state.chat_personality, user.username)
-    words = len(prompt.split())
-    st.code(prompt, language=None, wrap_lines=True)
-    st.caption(f"{words} words, about {int(words * 1.4)} tokens, sent with every question.")
+    st.markdown(f"**System prompt** · version `{system_prompt_fingerprint()}`")
+    st.code(SYSTEM_PROMPT, language=None, wrap_lines=True)
+    st.markdown("**Session preferences** · sent as a separate message after it")
+    preferences = session_preferences(st.session_state.chat_personality, user.username)
+    st.code(preferences, language=None, wrap_lines=True)
+    words = len((SYSTEM_PROMPT + " " + preferences).split())
+    st.caption(f"{words} words, about {int(words * 1.4)} tokens, sent with every question. The system "
+               "prompt never changes at run time; your style and feedback only change the second message.")
 
 with tabs[3]:
     summary = usage_summary(local_models=set(LOCAL_CHAT_MODEL_OPTIONS) if LOCAL_LLM_BASE_URL else None)

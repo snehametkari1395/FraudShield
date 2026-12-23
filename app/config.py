@@ -4,6 +4,8 @@ import re
 from dotenv import load_dotenv
 
 load_dotenv()
+# The Ragas evaluation library sends usage statistics unless told not to.
+os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")
 
 
 def _env(name: str, default: str = "") -> str:

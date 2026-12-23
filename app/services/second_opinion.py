@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.services.llm_structured import AiDeclined, NoAiProvider, provider_available, structured_call
 
@@ -34,10 +34,26 @@ Evidence found by the checks:
 
 
 class SecondOpinion(BaseModel):
+    # Strict: no type coercion and no unknown fields, so a malformed answer fails loudly
+    # (structured_call turns that into AiDeclined) instead of being half-accepted.
+    model_config = ConfigDict(strict=True, extra="forbid")
+
     explanation: str = Field(description="2-4 plain sentences for a non-technical reader")
-    stance: Literal["agree", "disagree", "unsure"]
+    stance: Literal["agree", "disagree", "unsure"] = Field(
+        description="Whether the AI agrees with FraudShield's verdict")
     reason: str = Field(default="", description="If disagree or unsure: the concrete reason, one sentence")
-    next_steps: list[str] = Field(default_factory=list, max_length=3)
+    next_steps: list[str] = Field(default_factory=list, max_length=3,
+                                  description="Up to three practical, safe next steps")
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "SecondOpinion":
+        if not self.explanation.strip():
+            raise ValueError("explanation must not be empty")
+        if self.stance != "agree" and not self.reason.strip():
+            raise ValueError("a disagree or unsure stance needs a reason")
+        if any(not step.strip() for step in self.next_steps):
+            raise ValueError("next steps must not be empty")
+        return self
 
 
 def _evidence(record) -> str:
