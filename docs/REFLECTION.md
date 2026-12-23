@@ -42,7 +42,7 @@ faithfulness is only about 60-66%. Part of that is the judge counting honest
 lines such as "I did not send the email" as unsupported; part is real
 general advice added beyond the tool output. Detection (rules) is stronger on
 our own held-out set (52 of 56 scams, 0 of 40 false alarms) than on real
-public mail (75% caught, 7% false alarms).
+public mail (80% caught, 7% false alarms, 31% on newsletters).
 
 **The test data is synthetic and I wrote both the rules and the tests.** Even
 with a held-out set written first, my blind spots are in both. Real
@@ -89,7 +89,7 @@ finish), and duplicate seeding of the sample data.
    written by someone other than the developer.
 2. **Keep improving detection on real mail.** Testing on public real emails
    found a real bug (HTML emails were read as empty); fixing it and adding
-   rules raised real-mail detection from 52% to 75% and cut false alarms from
+   rules raised real-mail detection from 52% to 75%, then 80%, and cut false alarms from
    13% to 7%. Practice data reached 94%, so the rules partly over-fit. Next:
    a larger, newer practice set, signs for image-only phishing, then one month
    of anonymised hospital mail from a partner, labelled by their IT staff.

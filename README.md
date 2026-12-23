@@ -323,7 +323,8 @@ of a fact. Every response action needs analyst approval.
   It still misses a plain message with just a link from a new domain and a
   "staff survey reward" link. Verified mail from a hacked internal or supplier
   account is scored more leniently. **On 500 real public emails it does worse:
-  75% of phishing caught, 7% false alarms** (docs/EVALUATION.md §1b; it was
+  80% of phishing caught, 7% false alarms, and about 1 in 3 newsletters flagged**
+  (docs/EVALUATION.md §1d; it was
   52% and 13% before fixing HTML reading and adding rules tuned on a separate
   sample).
 - Risk scores are triage signals for a human analyst, not final verdicts.

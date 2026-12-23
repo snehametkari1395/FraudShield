@@ -10,6 +10,9 @@ Before the improvements (same 500 emails, first run): 131 / 250 phishing caught 
 alarms (13%). The rules were then improved on a *different* sample (phishing-2023, easy_ham_2) and this
 sample was run once more:
 
+**Update, 23 December 2026:** after more rules, the same emails were run once more: 201 / 250 caught (80%),
+18 / 250 false alarms (7%), precision 92%. See docs/EVALUATION.md §1d. The table below is the earlier run.
+
 | Metric | Result |
 |---|---|
 | Phishing caught | 188 / 250 (75%) |

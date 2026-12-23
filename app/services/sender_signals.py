@@ -34,6 +34,17 @@ BRAND_DOMAINS: dict[str, tuple[str, ...]] = {
     "dropbox": ("dropbox.com",),
     "linkedin": ("linkedin.com",),
     "efax": ("efax.com",),
+    "netflix": ("netflix.com",),
+    "icloud": ("apple.com", "icloud.com"),
+    "sharepoint": ("microsoft.com", "sharepoint.com", "sharepointonline.com"),
+    "onedrive": ("microsoft.com", "live.com", "sharepointonline.com"),
+    "wetransfer": ("wetransfer.com",),
+    "roundcube": ("roundcube.net",),
+    "cpanel": ("cpanel.net",),
+    "american express": ("americanexpress.com", "aexp.com"),
+    "metamask": ("metamask.io",),
+    "mcafee": ("mcafee.com",),
+    "norton": ("norton.com", "nortonlifelock.com", "gendigital.com"),
     "zoll": ("zoll.de",),
     "finanzamt": ("elster.de", "finanzamt.de"),
     "elster": ("elster.de",),
@@ -143,6 +154,35 @@ RISKY_HOSTS = (
 )
 
 
+# Cloud storage and app hosting that companies also use for pictures and downloads. Only a web page
+# there (not a picture) is a warning sign: that is how fake sign-in pages are hosted.
+STORAGE_HOSTS = (
+    "storage.googleapis.com", "storage.cloud.google.com", "appspot.com", "amazonaws.com", "wasabisys.com",
+    "contabostorage.com", "fleek.co", "digitaloceanspaces.com", "ondigitalocean.app", "backblazeb2.com",
+    "web.core.windows.net", "blob.core.windows.net", "bubbleapps.io", "translate.goog",
+)
+APP_HOSTS = ("fleek.co", "ondigitalocean.app", "web.core.windows.net", "bubbleapps.io", "translate.goog")
+WEB_PAGE = re.compile(r"\.(?:html?|php|aspx?)(?:$|[?#])", re.I)
+EMAIL_IN_LINK = re.compile(r"[\w.+-]+(?:@|%40)[\w-]+\.[a-z]{2,}", re.I)
+DOCUMENT_LURE = re.compile(
+    r"\b(?:review|view|open|complete[d]?|sign)[\s_]+(?:the[\s_]+|your[\s_]+|completed[\s_]+)?documents?\b|"
+    r"\bdocuments?\s+(?:to|for)\s+(?:sign|review|you to)|\bdocuments?\s+(?:has|have)\s+been\s+(?:shared|completed)\b|"
+    r"\bshared?\s+(?:a\s+)?(?:document|file|folder)s?\s+with\s+you\b|\bsignature\s+(?:required|requested)\b|"
+    r"\bdokument\s+(?:zur\s+unterschrift|wurde\s+(?:mit\s+ihnen\s+)?geteilt|unterzeichnen)\b",
+    re.I,
+)
+DOMAIN_IN_NAME = re.compile(r"(?<![@\w.-])((?:[a-z0-9-]+\.)+(?:com|org|net|edu|gov|info|biz|eu|de|at|ch|fr|uk|nl|it|es|pl))(?![\w-])", re.I)
+
+
+def hosted_page(url: str) -> str:
+    """The storage host when a link opens a web page kept on cloud storage or free app hosting."""
+    host = (urlparse(url).hostname or "").casefold()
+    for item in STORAGE_HOSTS:
+        if host == item or host.endswith("." + item):
+            return host if item in APP_HOSTS or WEB_PAGE.search(url) else ""
+    return ""
+
+
 def risky_host(host: str) -> bool:
     host = host.casefold().split(":", 1)[0]
     return any(host == item or host.endswith("." + item) or (".ipfs." in host) for item in RISKY_HOSTS)
@@ -185,6 +225,16 @@ def context_signals(
             ))
         break
 
+    # The name shows a web domain ("clinic.example mail server") but the address is somewhere else.
+    if sender_domain and not sender_trusted:
+        named = [base_domain(match) for match in DOMAIN_IN_NAME.findall(name)]
+        # "Zdnet.com" writing from zdnet.mailer.example is how newsletters are sent, so a shared name is fine.
+        if named and not any(item.split(".")[0] in sender_domain for item in named):
+            found.append(_signal(
+                "name_domain_mismatch", "The name shows a different domain than the address",
+                f'"{name}" shows {named[0]}, but the address is {sender_domain}.', 25,
+            ))
+
     # "IT", "HR", "Payroll" writing from outside the organisation.
     if org_domains and sender_domain and INTERNAL_ROLE.search(name) and base_domain(sender_domain) not in org_domains:
         found.append(_signal(
@@ -202,6 +252,9 @@ def context_signals(
     if not sender_trusted:
         found.extend(everyday_scam_signals(text))
         risky = [host for host in untrusted_hosts if risky_host(host)]
+        urls = URL_PATTERN.findall(body)
+        pages = [page for page in map(hosted_page, urls) if page]
+        risky = risky or pages
         if risky:
             found.append(_signal(
                 "risky_link_host", "Link to free hosting or a link shortener",
@@ -217,6 +270,18 @@ def context_signals(
             found.append(_signal(
                 "link_action", "Asks you to act on an unknown site",
                 f"Asks you to click through to {untrusted_hosts[0]}, a site we don't know.", 15,
+            ))
+        if untrusted_hosts and DOCUMENT_LURE.search(text):
+            found.append(_signal(
+                "document_lure", "Asks you to open or sign a document on an unknown site",
+                f"Real document services link to their own website, not to {untrusted_hosts[0]}.", 15,
+            ))
+        personal = [url for url in urls if EMAIL_IN_LINK.search(url) and WEB_PAGE.search(url)
+                    and "unsub" not in url.casefold() and not is_trusted(urlparse(url).hostname or "", trusted)]
+        if personal:
+            found.append(_signal(
+                "email_in_link", "The link already contains an email address",
+                "Fake sign-in pages are often opened with your address filled in, so they look familiar.", 15,
             ))
         if re.search(r"\bqr[- ]?code\b", text) and "scan" in text:
             found.append(_signal(

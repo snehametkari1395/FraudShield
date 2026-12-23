@@ -109,8 +109,37 @@ wording, not to new scams. The real emails show no gain at all: that corpus is m
 password phishing. The one false alarm was an invoice saying "our bank details have
 not changed"; that wording is no longer counted as a warning sign.
 
-The AI safety check has only been tested with a fake AI, so its catch rate and
-false alarms are unknown.
+### 1d. More phishing signs, newsletters, and the AI safety check (23 December 2026)
+
+New rules were written from the misses in practice emails (phishing 2022 and 2025, and half of
+SpamAssassin "hard ham"): a domain in the sender's name that differs from the address, more brands,
+"document to sign" links, web pages on cloud storage, and links that carry an email address. Wording
+in emails over 4,000 characters counts half, because newsletters mention logins and prices in passing.
+The test emails were then run once.
+
+| Test emails (not used for tuning) | Before | After |
+|---|---|---|
+| Phishing 2024 caught | 188 / 250 (75%) | **201 / 250 (80%)** |
+| False alarms, easy normal mail | 18 / 250 (7%) | 18 / 250 (7%) |
+| False alarms, newsletters (hard ham) | 65 / 125 (52%) | **39 / 125 (31%)** |
+
+Practice emails: 2022 phishing 221 to 241 of 247; 2025 phishing 194 to 216 of 250; newsletters 56 to 34
+of 125 flagged. **About one in three newsletters is still flagged.** Earlier versions of this report
+didn't measure that. A scammer can also pad an email with text to halve the wording points; sender,
+attachment and bad-link checks still count in full.
+
+**AI safety check, real run** (Claude Sonnet 5.5 through OpenRouter, once, before the new rules; about
+130,000 tokens, $1). The AI read messages in which the rules had found no warning signs:
+
+| Messages the rules called clean | Raised to "Needs review" |
+|---|---|
+| Real phishing 2024 | 19 of 19 |
+| Real normal mail | 0 of 35 |
+| Our own safe messages | 0 of 35 |
+
+These are small numbers, and the AI may recognise this public corpus (all its phishing went to one
+well-known address), so expect worse on your own mail. The AI only raises to "Needs review"; it isn't
+counted in the 80%.
 
 **Caveats for §1b:** the normal emails are from 2002–2003 (mailing lists and
 newsletters, not hospital mail) and the phishing from 2023–2024, so the two

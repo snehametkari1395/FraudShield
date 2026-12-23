@@ -277,6 +277,9 @@ def find_lookalike_domains(hostnames: Iterable[str], known: Iterable[str]) -> li
     return found
 
 
+LONG_EMAIL = 4000  # characters
+
+
 def analyze_security_report(
     *,
     reporter_name: str,
@@ -376,7 +379,12 @@ def analyze_security_report(
                              "pending emails", "pending incoming", "unreceived", "undelivered messages",
                              "messages on hold", "held messages", "will be deleted", "will be blocked",
                              "will be deactivated", "will be terminated", "will be disabled", "will be suspended",
-                             "has been blacklisted", "been blacklisted", "scheduled for deletion",
+                             "has been blacklisted", "been blacklisted",
+                             "incoming mail error", "emails pending", "messages pending", "messages were rejected",
+                             "stopped receiving incoming", "not delivered to your mailbox", "incoming messages are queued",
+                             "email license", "e-mail license", "emails on hold", "release mail", "release messages",
+                             "your account is on hold", "temporarily suspended your account", "reconfirm your account",
+                             "current billing information", "payment details to avoid", "storage notification", "scheduled for deletion",
                              "sign-in detected", "unusual sign-in", "strange sign-in", "verify your account",
                              "confirm your account", "validate your account", "revalidate", "re-validate",
                              "password expires", "password will expire", "password expiry", "upgrade now",
@@ -474,7 +482,11 @@ def analyze_security_report(
     # attachments and known bad links still count in full, so faking the headers doesn't hide those.
     failed_checks = {item["code"] for item in indicators} & {"spf_failed", "dkim_failed", "dmarc_failed"}
     genuine_list = bool(re.search(r"list-id:", auth_text) and list_post) and not failed_checks
-    relaxed = sender_trusted or genuine_list
+    # Newsletters are long and mention logins, prices and links in passing; phishing is short. Wording in
+    # a long email counts half, as long as no sender check failed. Sender, attachment and bad-link checks
+    # still count in full, so padding a scam with text doesn't hide those.
+    long_text = len(body) > LONG_EMAIL and not failed_checks
+    relaxed = sender_trusted or genuine_list or long_text
     if relaxed:
         # Normal mail from our own or known senders, and list discussions, often mention passwords or invoices.
         language_points //= 2
@@ -493,7 +505,7 @@ def analyze_security_report(
         org_domains={sender_signals.base_domain(domain) for domain in own_domains},
         sender_trusted=sender_trusted,
     ):
-        if genuine_list and indicator["code"] == "link_action":
+        if (genuine_list or long_text) and indicator["code"] in {"link_action", "document_lure"}:
             points //= 2  # list mail is full of "click here" links to project sites
         score += points
         indicator["points"] = points

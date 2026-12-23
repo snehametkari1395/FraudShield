@@ -163,6 +163,7 @@ def _sender_agent(state: FraudShieldInvestigationState) -> dict:
         short.insert(0, "Lookalike sender")
     context = _context(state)
     for code, name in (("brand_impersonation", "Fake brand"), ("internal_role_spoof", "Fake internal team"),
+                       ("name_domain_mismatch", "Name and address differ"),
                        ("freemail_executive", "Boss on free-mail")):
         if code in context:
             findings.append(context[code]["detail"].rstrip("."))
@@ -205,26 +206,28 @@ def _links_agent(state: FraudShieldInvestigationState) -> dict:
     parts += [f"{defang_url(item['domain'])} imitates {item['imitates']}" for item in lookalikes]
     if any(url.casefold().startswith("http://") for url in urls):
         parts.append("unencrypted http link")
-    for code in ("sms_link", "link_action"):
+    link_codes = [code for code in ("sms_link", "link_action", "risky_link_host", "document_lure", "email_in_link")
+                  if code in context]
+    for code in link_codes:
         if code in context:
             parts.append(context[code]["detail"].rstrip(".").lower())
-    flagged = bool(listed or lookalikes or ips or "sms_link" in context or "link_action" in context or qr)
+    flagged = bool(listed or lookalikes or ips or link_codes or qr)
     short = (
         "Known bad link" if listed else "Lookalike link" if lookalikes else "Raw IP link" if ips else "Link in SMS" if "sms_link" in context
-        else "Unknown site" if "link_action" in context else f"{len(hosts)} link(s)"
+        else "Unknown site" if link_codes else f"{len(hosts)} link(s)"
     )
     plain = (
         "A link is on a public list of known scam websites." if listed
         else "A link leads to a fake copy of a real website." if lookalikes
         else "A link points to a bare internet address instead of a website name." if ips
         else "A text message with a link: banks and couriers rarely do this." if "sms_link" in context
-        else "A link asks you to act on a website we don't know." if "link_action" in context
+        else "A link asks you to act on a website we don't know." if link_codes
         else "The links go to websites we know."
     )
     return _step("links", "Found " + "; ".join(parts) + ".", flagged, short, plain=plain,
                  severe=bool(listed or lookalikes or ips),
                  raw={"hosts": hosts, "ip_addresses": ips, "lookalikes": lookalikes, "feed_hits": listed,
-                      "signals": [code for code in ("sms_link", "link_action") if code in context]})
+                      "signals": link_codes})
 
 
 def _attachments_agent(state: FraudShieldInvestigationState) -> dict:
@@ -395,6 +398,7 @@ AGENT_OF = {
     "urgency": "language", "mailbox_warning": "language", "hidden_characters": "language", "credential_request": "language", "payment_request": "language",
     "threat": "language", "remote_access_request": "language",
     "scam_pattern": "scam_type", "lookalike_with_request": "verdict",
+    "name_domain_mismatch": "sender", "document_lure": "links", "email_in_link": "links",
     "payroll_change": "scam_type", "bank_change_request": "scam_type", "relative_new_number": "scam_type",
     "callback_scam": "scam_type", "easy_money_job": "scam_type", "ai_concern": "verdict",
 }

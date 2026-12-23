@@ -48,6 +48,7 @@ AGENT_OF = {
     "urgency": "language", "credential_request": "language", "payment_request": "language",
     "threat": "language", "remote_access_request": "language",
     "scam_pattern": "scam_type", "lookalike_with_request": "verdict",
+    "name_domain_mismatch": "sender", "document_lure": "links", "email_in_link": "links", "risky_link_host": "links",
     "payroll_change": "scam_type", "bank_change_request": "scam_type", "relative_new_number": "scam_type",
     "callback_scam": "scam_type", "easy_money_job": "scam_type", "ai_concern": "verdict",
 }
