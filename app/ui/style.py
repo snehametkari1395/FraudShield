@@ -141,7 +141,7 @@ def pill_tabs(key: str) -> None:
     </style>""")
 
 
-def gradient_button(key: str, start: str = "#2563eb", end: str = "#7c3aed") -> None:
+def gradient_button(key: str, start: str = "#2563eb", end: str = "#3b82f6") -> None:
     """A rounded gradient look for the button with this key."""
     st.html(f"""<style>
     .st-key-{key} button {{ background: linear-gradient(90deg, {start}, {end}) !important; border: none !important;

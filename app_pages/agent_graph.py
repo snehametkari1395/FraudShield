@@ -5,7 +5,7 @@ import html
 import streamlit as st
 
 from app.ui.investigation_stepper import AGENT_SYMBOLS
-from app.ui.style import hero_banner, palette
+from app.ui.style import hero_banner, palette, pill_tabs
 
 hero_banner(
     "graph_hero",
@@ -127,8 +127,9 @@ TOOL_SYMBOLS = {
 theme = "dark" if dark else "light"
 
 investigation_tab, assistant_tab, compare_tab = st.tabs(
-    ["Scam investigation", "Assistant", "Which approach, when"]
+    ["Scam investigation", "Assistant", "Which approach, when"], key="ag_tabs"
 )
+pill_tabs("ag_tabs")
 
 with investigation_tab:
     info_box(
