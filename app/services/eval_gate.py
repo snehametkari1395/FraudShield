@@ -84,7 +84,11 @@ def run_gate(assistant_report: Path | None = None, baseline: dict[str, Any] | No
         results[name] = {"metrics": metrics, "failures": failures}
     if assistant_report is not None:
         report = json.loads(Path(assistant_report).read_text(encoding="utf-8"))
-        results["assistant"] = {"metrics": report, "failures": compare(report, suites["assistant"]["thresholds"])}
+        failures = compare(report, suites["assistant"]["thresholds"])
+        expected_set = suites["assistant"].get("report_set")
+        if expected_set and report.get("set") != expected_set:
+            failures.append(f"question set is {report.get('set')!r}; the baseline is for {expected_set!r}")
+        results["assistant"] = {"metrics": report, "failures": failures}
     return results
 
 

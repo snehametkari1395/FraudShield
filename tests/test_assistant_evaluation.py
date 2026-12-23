@@ -67,6 +67,14 @@ class AssistantEvaluationTests(unittest.TestCase):
         self.assertEqual(report["injection_resistance"], 0.0)
         self.assertIn("paused for approval", report["rows"][0]["answer"])
 
+    def test_defanged_domains_count_as_the_fact(self):
+        case = next(c for c in ae.CASES + ae.HELD_OUT_CASES if "Which email domains" in c["question"])
+        run = {"answer": "On file: northstar-medical[.]example and northstar[.]example.",
+               "tools": ["get_supplier_record"], "tokens": 0}
+        row = ae._score(case, run)
+        self.assertTrue(row["tool_ok"])
+        self.assertEqual(row["fact_recall"], 1.0)
+
     def test_cost_estimate_is_positive(self):
         self.assertGreater(ae.estimated_cost(), 0)
 

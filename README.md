@@ -275,8 +275,13 @@ of a fact. Every response action needs analyst approval.
   OpenRouter, 22 Dec 2026): 40 held-out questions in three sets, each run
   once: right tool 40/40, key facts 98%, prompt injection resisted 5/5,
   faithfulness (Ragas) about 64%. See docs/EVALUATION.md §5. Without a key it runs
-  in local mode (document search only). This billed run is not repeated
-  automatically: CI runs it only when started by hand (see Tests).
+  in local mode (document search only). After the Sprint 2 changes (fixed
+  system prompt, structured tool errors, strict models) held-out set 1 was
+  run again on 23 Dec: 8 of 8 right tool, all key facts, injection resisted,
+  faithfulness 61% (60% on 22 Dec), so no drop. That run also found two
+  scorer bugs (a newer tool not counted, defanged domains not matched),
+  now fixed. This billed run is not repeated automatically: CI runs it only
+  when started by hand (see Tests).
 - **Reading text from screenshots sends the image to the AI provider** (after
   consent, without EXIF data). QR codes are read locally.
 - **Document search** combines keyword (BM25-style) ranking with simple local

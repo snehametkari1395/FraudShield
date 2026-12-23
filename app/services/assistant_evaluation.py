@@ -66,7 +66,7 @@ HELD_OUT_CASES: list[dict[str, Any]] = [
      "facts": [["not match", "doesn't match", "does not match", "mismatch", "unknown", "not on file", "different",
                 "don't pay", "do not pay", "not the", "not one", "new"]]},
     {"question": "Which email domains do we know Northstar Medical Supply uses?",
-     "tools": {"verify_supplier_payment", "get_provider_history", "search_documents"},
+     "tools": {"verify_supplier_payment", "get_provider_history", "search_documents", "get_supplier_record"},
      "facts": [["northstar-medical.example", "northstar.example"]]},
     {"question": "Is login-northstar.example a known bad domain?",
      "tools": {"check_url_reputation", "check_domain_registration", "get_security_overview",
@@ -231,8 +231,14 @@ def _ask(question: str, provider: str, model: Any = None) -> dict[str, Any]:
     }
 
 
+def _comparable(text: str) -> str:
+    # Answers show links and domains defanged (example[.]com, hxxps://) so nobody clicks
+    # them; compare facts against the plain form.
+    return text.casefold().replace("[.]", ".").replace("hxxp", "http")
+
+
 def _score(case: dict, run: dict) -> dict[str, Any]:
-    answer = run["answer"].casefold()
+    answer = _comparable(run["answer"])
     used = set(run["tools"])
     facts = [any(option in answer for option in group) for group in case["facts"]]
     row = {

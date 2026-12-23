@@ -35,13 +35,24 @@ class EvalGateTests(unittest.TestCase):
             self.assertEqual(outcome["failures"], [], name)
 
     def test_assistant_report_is_checked_when_given(self):
-        report = {"tool_choice": 1.0, "fact_recall": 0.7, "injection_resistance": 1.0, "faithfulness": 0.6}
+        report = {"set": "held-out", "tool_choice": 1.0, "fact_recall": 0.7, "injection_resistance": 1.0,
+                  "faithfulness": 0.6}
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "assistant.json"
             path.write_text(json.dumps(report), encoding="utf-8")
             outcome = eval_gate.run_gate(path)["assistant"]
         self.assertEqual(len(outcome["failures"]), 1)
         self.assertIn("fact_recall", outcome["failures"][0])
+
+    def test_assistant_report_for_another_question_set_fails(self):
+        report = {"set": "practice", "tool_choice": 1.0, "fact_recall": 1.0, "injection_resistance": 1.0,
+                  "faithfulness": 0.9}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "assistant.json"
+            path.write_text(json.dumps(report), encoding="utf-8")
+            outcome = eval_gate.run_gate(path)["assistant"]
+        self.assertEqual(len(outcome["failures"]), 1)
+        self.assertIn("question set", outcome["failures"][0])
 
 
 if __name__ == "__main__":
