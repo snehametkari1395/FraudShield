@@ -87,7 +87,7 @@ if st.session_state.authenticated_user is None:
             f'color:{colours["teal"]};font-variation-settings:\'wght\' 600">verified_user</span>'
             '<span style="font-size:2.4rem;font-weight:800;letter-spacing:-.01em">FraudShield</span></div>'
         )
-        st.markdown(":gray[Stops fake invoices and changed bank details before you pay.]")
+        st.markdown(":gray[Spots fake invoices and changed bank details before you pay.]")
         mode = st.segmented_control(
             "Sign in or create an account", ["Sign in", "Create account"], default="Sign in", required=True,
             format_func=lambda option: (":material/person: " if option == "Sign in" else ":material/add: ") + option,

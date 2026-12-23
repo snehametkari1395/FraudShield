@@ -1,12 +1,12 @@
 # FraudShield
 
-**FraudShield stops fake invoices and changed bank details before a small
+**FraudShield spots fake invoices and changed bank details before a small
 hospital or office pays them.**
 
 A typical case: an email says "we have changed banks, please use the new
 account". FraudShield recognises the pattern, compares the IBAN with the one on
-file for that supplier, blocks the payment, and asks someone to phone the
-supplier on a known number. A person then decides: fraud, or a genuine change.
+file for that supplier, marks the payment as on hold, and asks someone to phone
+the supplier on a known number. A person then decides: fraud, or a genuine change.
 
 Everything else supports that: staff check suspicious messages, similar reports
 are grouped into campaigns, and an analyst handles the incident. It is

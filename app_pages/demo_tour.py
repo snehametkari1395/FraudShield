@@ -113,7 +113,7 @@ def tile(key: str, icon: str) -> None:
 
 
 hero_banner("tour_banner", "Guided tour",
-            "FraudShield stops fake invoices and changed bank details before they are paid. Eight short steps; each one says what to do, gives you a sample to "
+            "FraudShield spots fake invoices and changed bank details before they are paid. Eight short steps; each one says what to do, gives you a sample to "
             "paste, and opens the right page.", icon=":material/menu_book:")
 
 visible = [step for step in STEPS if step[2] is None or step[2] in links]
