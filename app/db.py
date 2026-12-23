@@ -1,4 +1,7 @@
+import time
+
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import DATABASE_URL, POSTGRES_URL
@@ -11,16 +14,30 @@ class Base(DeclarativeBase):
 ACTIVE_DATABASE_URL = POSTGRES_URL or DATABASE_URL
 engine = create_engine(
     ACTIVE_DATABASE_URL,
-    connect_args={"check_same_thread": False} if ACTIVE_DATABASE_URL.startswith("sqlite") else {},
+    # SQLite: wait up to 30 s for a busy database instead of failing at once.
+    connect_args={"check_same_thread": False, "timeout": 30} if ACTIVE_DATABASE_URL.startswith("sqlite") else {},
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
-def initialize_database() -> None:
+def initialize_database(attempts: int = 3, wait_seconds: float = 2.0) -> None:
+    """Create missing tables and columns, retrying briefly if the database is busy.
+
+    On a hosted app waking from sleep, two starts can set up the database at the
+    same moment; one of them then fails with "database is locked" or "table already
+    exists". A short retry lets it see the finished tables instead of crashing.
+    """
     from app.models import Base
 
-    Base.metadata.create_all(bind=engine)
-    _add_missing_columns(Base)
+    for attempt in range(1, attempts + 1):
+        try:
+            Base.metadata.create_all(bind=engine)
+            _add_missing_columns(Base)
+            return
+        except OperationalError:
+            if attempt == attempts:
+                raise
+            time.sleep(wait_seconds * attempt)
 
 
 def _add_missing_columns(base) -> None:
