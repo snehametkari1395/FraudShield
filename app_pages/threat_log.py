@@ -172,10 +172,9 @@ with st.container(horizontal=True, key="tl_stats"):
     with card, no_wrap_row("tl_stat_row_clicked"):
         icon_tile("tl_stat_icon_clicked", ":material/ads_click:", colours["violet"], size="1.7rem")
         st.metric("Clicked", clicked)
-        if st.button("", icon=":material/chevron_right:", type="tertiary", key="tl_show_clicked",
-                     help="Show only messages where someone clicked, opened or typed something"):
-            apply_filters({**current, "tl_query": "clicked:yes"})
-            st.rerun()
+        st.button("", icon=":material/chevron_right:", type="tertiary", key="tl_show_clicked",
+                  help="Show only messages where someone clicked, opened or typed something",
+                  on_click=apply_filters, args=({**current, "tl_query": "clicked:yes"},))
 
 current_filters = current
 

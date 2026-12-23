@@ -10,8 +10,8 @@ your solution". Each finding is marked **Fixed** (changed in this pass),
 | # | Finding | Status |
 |---|---|---|
 | U1 | The Developer page's tab contents didn't match their labels: LangSmith status was under *Security*, the evaluation report under *Workspace*, and MFA under *Observability*. | **Fixed**: each tab now shows its own content. |
-| U2 | The evaluation report ran on every visit to System settings. With an OpenAI key, that would make billed Ragas calls each time someone opened the page. | **Fixed**: it now runs only on *Run evaluation*, and LLM-judged metrics need a separate opt-in. |
-| U3 | Ordinary users saw temperature and max-token controls in the assistant, which the brief says belong in developer settings. | **Fixed**: the assistant now shows only *AI model* and *Response style*. Temperature and token limits are under System settings → Models. |
+| U2 | The evaluation report ran on every visit to the evaluation settings. With an OpenAI key, that would make billed Ragas calls each time someone opened the page. | **Fixed**: it now runs only on *Run evaluation*, and LLM-judged metrics need a separate opt-in. |
+| U3 | Ordinary users saw temperature and max-token controls in the assistant, which the brief says belong in developer settings. | **Fixed**: the assistant now shows only *AI model* and *Response style*. Temperature and token limits are under Developer settings → Model. |
 | U4 | The model ID was shown but couldn't be changed, so users had no real choice of LLM. | **Fixed**: there's a model picker (provider + model). Only providers with a configured key are listed, and you can add more choices in `.env`. |
 | U5 | Help was a single static paragraph. | **Fixed**: the assistant has an interactive *Help guide*. It answers how-to questions offline from curated topics. |
 | U6 | "Needs improvement" didn't let the user say what was wrong. | **Fixed**: it opens a comment box, and the comment is saved with the rating. |
@@ -23,7 +23,7 @@ your solution". Each finding is marked **Fixed** (changed in this pass),
 
 | # | Finding | Status |
 |---|---|---|
-| S1 | **Anyone could self-register as Admin.** The *Create account* tab let a new user pick any role, including Admin. | **Fixed**: sign-up no longer offers a role choice. While no Admin exists, the next account becomes Admin (first-run setup); every later sign-up is Staff. Admins assign roles and deactivate accounts in System settings → Security, and the last active Admin can't be removed. |
+| S1 | **Anyone could self-register as Admin.** The *Create account* tab let a new user pick any role, including Admin. | **Fixed**: sign-up no longer offers a role choice. While no Admin exists, the next account becomes Admin (first-run setup); every later sign-up is Staff. Admins assign roles and deactivate accounts in Admin → Users & roles, and the last active Admin can't be removed. |
 | S2 | Claude requests sent `temperature`, which current Claude models reject. Picking Anthropic would have failed on every request. | **Fixed**: `temperature` is no longer sent to Claude, and server-side refusal fallbacks are on. |
 | S3 | The prompt-injection check (`check_untrusted_text`) only shows a warning, then sends the prompt anyway. | **Accepted**: the agent has no privileged actions (external actions always need human approval), so warning-only avoids false-positive lockouts. The system prompt also tells the model to treat document text as data. |
 | S4 | Document text and earlier user feedback are added to model context. | Mitigated: feedback lessons are quoted and labelled as user data, not instructions. Excerpts are sent only after explicit consent. |

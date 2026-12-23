@@ -44,7 +44,7 @@ HELP_TOPICS: tuple[HelpTopic, ...] = (
         "Choose the AI model or provider",
         ("model", "provider", "openai", "anthropic", "claude", "gpt", "llm", "temperature", "tokens"),
         "Administrators choose the provider, model, temperature and max output tokens "
-        "in **System settings → Models**. Only providers with an API key in `.env` are "
+        "in **Developer settings → Model**. Only providers with an API key in `.env` are "
         "listed. Claude models ignore temperature because current Claude models do not "
         "accept sampling parameters.",
     ),
@@ -57,7 +57,7 @@ HELP_TOPICS: tuple[HelpTopic, ...] = (
     HelpTopic(
         "Turn assistant tools on or off",
         ("tool", "tools", "plugin", "plugins", "enable", "disable", "toggle"),
-        "Open **Chat tools** in the assistant (or **System settings → Tools**) and toggle "
+        "Open **Chat tools** in the assistant (or **Developer settings → Tools**) and toggle "
         "individual tools such as document search, URL reputation or domain age. "
         "Disabled tools are removed from the agent for the next answer.",
     ),
@@ -78,13 +78,13 @@ HELP_TOPICS: tuple[HelpTopic, ...] = (
     HelpTopic(
         "Token usage and cost",
         ("cost", "usage", "token", "price", "spend", "budget"),
-        "**System settings → Usage** lists every model call with input and output "
+        "**Developer settings → Usage** lists every model call with input and output "
         "tokens, latency and an estimated cost.",
     ),
     HelpTopic(
         "Sign-in and MFA",
         ("login", "sign", "password", "mfa", "2fa", "authenticator", "totp", "account"),
-        "Accounts are local. To add an authenticator app, open **System settings → "
+        "Accounts are local. To add an authenticator app, open **Developer settings → "
         "Security**, scan the secret and enter a 6-digit code to enable MFA.",
     ),
     HelpTopic(
@@ -97,7 +97,7 @@ HELP_TOPICS: tuple[HelpTopic, ...] = (
     HelpTopic(
         "Evaluation and tracing",
         ("evaluation", "ragas", "quality", "langsmith", "trace", "observability", "metrics"),
-        "**System settings → Evaluation** runs the retrieval benchmark and, with an "
+        "**Developer settings → Evaluation** runs the retrieval benchmark and, with an "
         "OpenAI key and Ragas installed, the Ragas report. **Observability** shows "
         "LangSmith status; set `LANGSMITH_API_KEY` to export traces.",
     ),
