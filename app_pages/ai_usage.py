@@ -70,7 +70,7 @@ copilot_model = saved["chat_model"] or (default_model_name(copilot_provider) if 
 names = {"OpenAI": OPENAI_PROVIDER_LABEL, "Anthropic": "Anthropic", "Local": "Local model"}
 connected = set(providers)
 models = [
-    {"Use": "Assistant (chosen in Settings)", "Model": copilot_model or "No provider connected",
+    {"Use": "Assistant (chosen in Developer settings)", "Model": copilot_model or "No provider connected",
      "Provider": names.get(copilot_provider, "—"), "Connected": bool(copilot_provider)},
     {"Use": "Assistant · Anthropic", "Model": ANTHROPIC_CHAT_MODEL, "Provider": "Anthropic",
      "Connected": "Anthropic" in connected},

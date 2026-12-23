@@ -14,7 +14,7 @@ from app.services.documents import (
 )
 
 page_header(
-    "Documents",
+    "Supplier documents",
     "Search, preview, and download everything you have saved.",
     ":material/folder:",
 )

@@ -14,7 +14,7 @@ from app.services.documents import (
 
 
 page_header(
-    "Approval queue",
+    "Document approvals",
     "Prepare consequential letters and review decisions before anything leaves this workspace.",
     ":material/approval:",
 )

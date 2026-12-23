@@ -71,7 +71,7 @@ def add_supplier_dialog():
 
 
 with page_header(
-    "Fraud & payments",
+    "Invoices & suppliers",
     "Every invoice is checked against the bank details we already know for that supplier.",
     actions=True,
 ):

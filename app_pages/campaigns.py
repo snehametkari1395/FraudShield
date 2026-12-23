@@ -13,7 +13,7 @@ from app.services.fraudshield_workflows import (
 
 
 page_header(
-    "Campaign detection",
+    "Campaigns",
     "Correlate similar staff reports into a targeted campaign view.",
     ":material/hub:",
 )

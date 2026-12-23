@@ -36,11 +36,11 @@ def chat_error_message(error: Exception) -> str:
     status = getattr(error, "status_code", None)
     name = error.__class__.__name__
     if status == 401 or "Authentication" in name or "not configured" in str(error):
-        return "The AI provider did not accept the API key. Check the key in the .env file, or pick another provider in Settings."
+        return "The AI provider did not accept the API key. Check the key in the .env file, or pick another provider in Developer settings."
     if status == 429 or "RateLimit" in name:
         return "The AI provider is busy or your account's rate limit was reached. Try again in a minute."
     if status in {402, 403} or "PermissionDenied" in name:
-        return "The AI account can't use this model (no access or no credit). Pick another model in Settings."
+        return "The AI account can't use this model (no access or no credit). Pick another model in Developer settings."
     if "Connection" in name or "Timeout" in name:
         return "Could not reach the AI provider. Check the internet connection, or that the local model server is running."
     return f"FraudShield could not complete the chat request ({name}). Your local documents were not changed."
@@ -157,7 +157,7 @@ else:
     use_ai = False
     st.info(
         "No AI model is connected, so the assistant only searches documents locally. An admin can "
-        "connect OpenAI, Claude or a local model under Settings.",
+        "connect OpenAI, Claude or a local model under Developer settings.",
         icon=":material/key_off:",
     )
 

@@ -69,12 +69,12 @@ def check_usage_limits(local_models: set[str] | None = None) -> None:
     if summary["token_limit_reached"]:
         raise UsageLimitError(
             f"The assistant reached today's limit of {summary['daily_token_limit']:,} tokens. "
-            "An admin can raise it under Settings."
+            "An admin can raise it under Developer settings → Limits."
         )
     if summary["cost_limit_reached"]:
         raise UsageLimitError(
             f"The assistant reached this month's cost limit of ${summary['monthly_cost_limit_usd']:.2f}. "
-            "An admin can raise it under Settings."
+            "An admin can raise it under Developer settings → Limits."
         )
 
 

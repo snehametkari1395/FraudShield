@@ -8,7 +8,7 @@ from app.ui.style import page_header
 from openai import APIError
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.config import OPENAI_API_KEY
+from app.config import OPENAI_API_KEY, OPENAI_PROVIDER_LABEL
 from app.models import ExtractedDocument
 from app.services.documents import (
     PreparedDocument,
@@ -41,7 +41,7 @@ if uploaded:
     remote_consent = False
     if OPENAI_API_KEY:
         remote_consent = st.checkbox(
-            "I agree to send this document to OpenAI for extraction",
+            f"I agree to send this document to {OPENAI_PROVIDER_LABEL} for extraction",
             help="The document may contain personal data. It is not sent unless you check this box and choose Analyze.",
         )
     else:
@@ -201,4 +201,4 @@ else:
     with st.container(border=True, height=220):
         st.markdown("### Your private document inbox")
         st.write("Upload bills, invoices, contracts, insurance documents, or official letters.")
-        st.caption("Files are stored locally. OpenAI processing is optional and requires explicit consent.")
+        st.caption("Files are stored locally. AI processing is optional and requires explicit consent.")

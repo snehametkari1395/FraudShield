@@ -10,7 +10,7 @@ from app.services.documents import (
 )
 
 page_header(
-    "Risk cases",
+    "Invoice risk cases",
     "Local checks compare reviewed provider history, IBAN checksums, and invoice details. "
     "They are indicators, not proof of fraud.",
     ":material/verified_user:",

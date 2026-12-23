@@ -60,7 +60,7 @@ from app.services.backup import (
 )
 
 page_header(
-    "Settings",
+    "Developer settings",
     "Model, tools, prompt and spending limits for the assistant, kept apart from the everyday screens.",
     ":material/tune:",
 )
