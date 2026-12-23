@@ -1,6 +1,6 @@
 # Critique: usability, security and prompt engineering
 
-This is an LLM-assisted critique of SentinelDesk (Claude Opus 5.5,
+This is an LLM-assisted critique of FraudShield (Claude Opus 5.5,
 21 December 2026), done for the brief's optional task "ask an LLM to critique
 your solution". Each finding is marked **Fixed** (changed in this pass),
 **Open** (still to do) or **Accepted** (a known limit of a local prototype).
@@ -11,13 +11,13 @@ your solution". Each finding is marked **Fixed** (changed in this pass),
 |---|---|---|
 | U1 | The Developer page's tab contents didn't match their labels: LangSmith status was under *Security*, the evaluation report under *Workspace*, and MFA under *Observability*. | **Fixed**: each tab now shows its own content. |
 | U2 | The evaluation report ran on every visit to System settings. With an OpenAI key, that would make billed Ragas calls each time someone opened the page. | **Fixed**: it now runs only on *Run evaluation*, and LLM-judged metrics need a separate opt-in. |
-| U3 | Ordinary users saw temperature and max-token controls in the copilot, which the brief says belong in developer settings. | **Fixed**: the copilot now shows only *AI model* and *Response style*. Temperature and token limits are under System settings → Models. |
+| U3 | Ordinary users saw temperature and max-token controls in the assistant, which the brief says belong in developer settings. | **Fixed**: the assistant now shows only *AI model* and *Response style*. Temperature and token limits are under System settings → Models. |
 | U4 | The model ID was shown but couldn't be changed, so users had no real choice of LLM. | **Fixed**: there's a model picker (provider + model). Only providers with a configured key are listed, and you can add more choices in `.env`. |
-| U5 | Help was a single static paragraph. | **Fixed**: the copilot has an interactive *Help guide*. It answers how-to questions offline from curated topics. |
+| U5 | Help was a single static paragraph. | **Fixed**: the assistant has an interactive *Help guide*. It answers how-to questions offline from curated topics. |
 | U6 | "Needs improvement" didn't let the user say what was wrong. | **Fixed**: it opens a comment box, and the comment is saved with the rating. |
-| U7 | The product uses two names: the sidebar says *SentinelDesk*, while the copilot's prompt and some captions say *PaperPilot*. | **Fixed**: everything visible now says SentinelDesk. |
+| U7 | The product used two different names in different places (sidebar, assistant prompt, captions). | **Fixed**: everything now says FraudShield. |
 | U9 | Staff saw every colleague's report and the analyst verdict form. | **Fixed**: Staff and Finance see *My reports* with a plain-language status; only Admins and analysts see the investigation queue. |
-| U8 | The README mixed PaperPilot (personal documents) and SentinelDesk (security operations), and the copilot could only see documents. | **Fixed**: SentinelDesk is the product. Documents are now *supplier evidence* for payment checks, and the copilot has tools for reports, incidents, campaigns, playbooks and supplier payment verification. |
+| U8 | The README mixed two product ideas (personal documents and security operations), and the assistant could only see documents. | **Fixed**: security operations is the product. Documents are now *supplier evidence* for payment checks, and the assistant has tools for reports, incidents, campaigns, playbooks and supplier payment verification. |
 
 ## Security
 

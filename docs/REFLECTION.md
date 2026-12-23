@@ -18,20 +18,21 @@ one self-hosted app.
 | Is this domain a lookalike, does the IBAN match, did SPF fail? | Plain code | Facts must not depend on how persuasive the email is. An LLM can be talked out of a fact; a string comparison can't. |
 | Investigate a reported message | Fixed LangGraph workflow (5 checks in parallel → verdict → campaign) | The steps are always the same, so a fixed graph is faster, cheaper and testable. Letting a model choose the steps would add cost and risk with no gain. |
 | "What does our contract with Northstar say about payment terms?" | RAG over saved documents | The answer is in the documents; the model only has to find and quote it. |
-| "Which campaigns are active and what should we fix first?" | ReAct agent with 15 tools | The question decides which data is needed, and follow-ups depend on the first answer. This is where an agent earns its cost. |
+| "Which campaigns are active and what should we fix first?" | ReAct agent with 16 tools | The question decides which data is needed, and follow-ups depend on the first answer. This is where an agent earns its cost. |
 | Explain a verdict in plain words (second opinion) | One prompt, structured output | One input, one output, no tools needed. |
 
 The "How the agents work" page in the app draws both graphs from the code.
 
 ## Problems I know about
 
-**AI quality is measured, but not yet on live answers.** Detection (rules) is
-measured on a held-out set: 52 of 56 scams caught, 0 of 40 false alarms. The
-Assistant's answers have an evaluation ready (`app/services/assistant_evaluation.py`:
-right tool, key facts, injection resistance, Ragas faithfulness), but it needs
-an API key and hasn't been run at the time of writing. The two numbers I'd
-watch most: faithfulness (does it invent things the tools didn't say?) and
-injection resistance.
+**The Assistant sometimes says more than its tools showed.** On 40 held-out
+questions (live, Claude Sonnet 5.5) it picked a right tool every time, had the
+key facts in 98% of answers and resisted every injection attempt, but Ragas
+faithfulness is only about 60-66%. Part of that is the judge counting honest
+lines such as "I did not send the email" as unsupported; part is real
+general advice added beyond the tool output. Detection (rules) is stronger on
+our own held-out set (52 of 56 scams, 0 of 40 false alarms) than on real
+public mail (75% caught, 7% false alarms).
 
 **The test data is synthetic and I wrote both the rules and the tests.** Even
 with a held-out set written first, my blind spots are in both. Real

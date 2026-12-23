@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 import streamlit as st
 
-from app.ui.style import page_header, palette
+from app.ui.style import card_style, icon_tile, no_wrap_row, page_header, palette
 from app.services.demo_scenario import demo_loaded, seed_hospital_demo
 from app.services.exposure_monitor import latest_scans
 from app.services.security_score import compute_security_score
@@ -38,15 +38,14 @@ reports = [r for r in list_security_reports() if r.verdict != "Phishing test"]
 campaigns = [c for c in list_security_campaigns() if c.status != "Closed" and c.report_count >= 2]
 
 # --- Header ----------------------------------------------------------------------
-with st.container(horizontal=True, vertical_alignment="center"):
-    with st.container(width="stretch", gap=None):
-        page_header(
-            "Overview",
-            f"{now:%A %d %b} · updated {datetime.now():%H:%M}"
-            + (f" · {len(campaigns)} active campaign(s) need attention" if campaigns else ""),
-            badge="Demo data" if demo_loaded() else None,
-        )
-    if "inspect" in links and st.button("Inspect a message", type="primary", icon=":material/add:"):
+header_actions = page_header(
+    "Overview",
+    f":material/calendar_today: {now:%A, %d %b} · Updated {datetime.now():%H:%M}"
+    + (f" · {len(campaigns)} active campaign(s) need attention" if campaigns else ""),
+    badge="Demo data" if demo_loaded() else None, actions=True,
+)
+with header_actions:
+    if "inspect" in links and st.button("Inspect a message", type="primary", icon=":material/bolt:"):
         st.switch_page(links["inspect"])
 
 if not reports:
@@ -78,30 +77,67 @@ pending_actions = [
 ]
 pending_payments = [c for c in list_payment_checks() if c.decision == "Pending"]
 
+yesterday = [r for r in reports if utc(r.created_at).date() == (now - timedelta(days=1)).date()]
+malicious_yesterday = sum(r.verdict == "Malicious" for r in yesterday)
+protected_before = money_protected(days=60)["amount"] - protected["amount"]
+
+
+def change(current: float, previous: float, prefix: str = "") -> str | None:
+    """Real change against the previous period: a percentage, or the amount when there was nothing before."""
+    if previous:
+        return f"{(current - previous) / previous:+.0%}"
+    return f"+{prefix}{current - previous:,.0f}" if current else None
+
+
+def kpi_card(key: str, icon: str, color: str, label: str, help_text: str):
+    """A bordered card with a soft glow; an icon tile beside the label. Returns the card body."""
+    card = st.container(border=True, height="stretch", key=f"kpi_{key}")
+    card_style(f"kpi_{key}", HEX[color])
+    with card:
+        with no_wrap_row(f"kpi_head_{key}"):
+            icon_tile(f"kpi_icon_{key}", icon, HEX[color])
+            st.markdown(label, help=help_text, width="stretch")
+    return card
+
+
 score_card, checked_card, malicious_card, money_card, waiting_card = st.columns(5)
-with score_card, st.container(border=True, height="stretch"):
-    st.metric("Security score", f"{security['score']} / 100", help="Open the breakdown below the charts.")
-    st.progress(security["score"] / 100)
-    st.badge(security["grade"], color=security["color"])
-with checked_card, st.container(border=True, height="stretch"):
-    st.metric("Checked today", len(today))
-    kinds = Counter(r.report_type for r in today)
-    st.caption(" · ".join(f"{kind} {count}" for kind, count in kinds.most_common()) or "None yet today")
-with malicious_card, st.container(border=True, height="stretch"):
-    st.metric("Malicious today", malicious_today)
-    share = f"{malicious_today / len(today):.0%} of today" if today else "—"
-    st.caption(f"{share} · {suspicious_today} suspicious")
-with money_card, st.container(border=True, height="stretch"):
-    st.metric("Money protected · 30d", f"€{protected['amount']:,.0f}")
-    st.caption(f"{protected['count']} risky payment(s) stopped · {protected['confirmed']} confirmed fraud")
-with waiting_card, st.container(border=True, height="stretch"):
-    st.metric("Waiting for approval", len(pending_actions) + len(pending_payments))
-    st.caption(f"{len(pending_actions)} response action(s) · {len(pending_payments)} payment(s)")
+with score_card:
+    with kpi_card("score", ":material/shield:", "blue", "Security score", "Open the breakdown below the charts."):
+        st.metric("Security score", f"{security['score']} / 100", label_visibility="collapsed")
+        st.progress(security["score"] / 100)
+        st.badge(security["grade"], icon=":material/warning:" if security["score"] < 70 else None,
+                 color=security["color"])
+with checked_card:
+    with kpi_card("checked", ":material/fact_check:", "violet", "Checked today",
+                  "Messages checked today; the arrow compares with yesterday."):
+        st.metric("Checked today", len(today), delta=change(len(today), len(yesterday)),
+                  label_visibility="collapsed")
+        kinds = Counter(r.report_type for r in today)
+        st.caption(" · ".join(f"{kind} {count}" for kind, count in kinds.most_common()) or "None yet today")
+with malicious_card:
+    with kpi_card("malicious", ":material/gpp_bad:", "red", "Malicious today",
+                  "Scams found today; the arrow compares with yesterday (red means more)."):
+        st.metric("Malicious today", malicious_today, delta=change(malicious_today, malicious_yesterday),
+                  delta_color="inverse", label_visibility="collapsed")
+        share = f"{malicious_today / len(today):.0%} of today" if today else "—"
+        st.caption(f"{share} · {suspicious_today} suspicious")
+with money_card:
+    with kpi_card("money", ":material/savings:", "green", "Money protected · 30d",
+                  "Risky payments stopped in the last 30 days; the arrow compares with the 30 days before."):
+        st.metric("Money protected · 30d", f"€{protected['amount']:,.0f}",
+                  delta=change(protected["amount"], protected_before, "€"), label_visibility="collapsed")
+        st.caption(f"{protected['count']} risky payment(s) stopped · {protected['confirmed']} confirmed fraud")
+with waiting_card:
+    with kpi_card("waiting", ":material/pending_actions:", "orange", "Waiting for approval",
+                  "Response actions and payments waiting for a person to decide."):
+        st.metric("Waiting for approval", len(pending_actions) + len(pending_payments),
+                  label_visibility="collapsed")
+        st.caption(f"{len(pending_actions)} response action(s) · {len(pending_payments)} payment(s)")
 
 # --- Trend + threat types ----------------------------------------------------------------
-trend_column, types_column = st.columns([3, 2])
+trend_column, types_column = st.columns([5, 4])
 with trend_column, st.container(border=True, height="stretch"):
-    st.subheader("Threats over the last 14 days", anchor=False)
+    st.subheader(":blue[:material/show_chart:] Threats over the last 14 days", anchor=False)
     days = [(now - timedelta(days=offset)).date() for offset in range(13, -1, -1)]
     daily = pd.DataFrame({
         "day": [day.strftime("%d %b") for day in days],
@@ -112,14 +148,18 @@ with trend_column, st.container(border=True, height="stretch"):
         {
             "color": [HEX["red"], HEX["orange"]],
             "tooltip": {"trigger": "axis"},
-            "legend": {"top": 0, "right": 0, "textStyle": {"color": HEX["gray"]}},
+            "legend": {"top": 0, "right": 0, "icon": "circle", "textStyle": {"color": HEX["gray"]}},
             "grid": {"left": 30, "right": 10, "top": 30, "bottom": 25},
             "dataset": {"source": daily},
             "xAxis": {"type": "category", "axisLabel": {"color": HEX["gray"]}},
             "yAxis": {"type": "value", "minInterval": 1, "splitLine": {"lineStyle": {"color": HEX["grid"]}}, "axisLabel": {"color": HEX["gray"]}},
             "series": [
-                {"type": "line", "name": "Malicious", "encode": {"x": "day", "y": "Malicious"}, "smooth": False, "symbol": "none"},
-                {"type": "line", "name": "Suspicious", "encode": {"x": "day", "y": "Suspicious"}, "smooth": False, "symbol": "none"},
+                {"type": "line", "name": "Malicious", "encode": {"x": "day", "y": "Malicious"}, "symbol": "circle",
+                 "symbolSize": 6, "lineStyle": {"width": 2},
+                 "areaStyle": {"color": {"type": "linear", "x": 0, "y": 0, "x2": 0, "y2": 1, "colorStops": [
+                     {"offset": 0, "color": HEX["red"] + "66"}, {"offset": 1, "color": HEX["red"] + "00"}]}}},
+                {"type": "line", "name": "Suspicious", "encode": {"x": "day", "y": "Suspicious"}, "symbol": "circle",
+                 "symbolSize": 6, "lineStyle": {"width": 2}},
             ],
         },
         height=240,
@@ -129,20 +169,90 @@ with trend_column, st.container(border=True, height="stretch"):
         ),
     )
 with types_column, st.container(border=True, height="stretch"):
-    st.subheader("Threat types · last 7 days", anchor=False)
+    st.subheader(":blue[:material/donut_large:] Threat types · last 7 days", anchor=False)
     week = [r for r in reports if utc(r.created_at) >= now - timedelta(days=7) and r.threat_category in THREAT_TYPES]
     counts = Counter(r.threat_category for r in week)
     if not counts:
         st.caption("No classified threats this week.")
-    total = sum(counts.values())
-    top = counts.most_common(5)
-    other = total - sum(count for _, count in top)
-    for key, count in top + ([("other", other)] if other else []):
-        label = label_for(key) if key != "other" else "Other"
-        with st.container(horizontal=True):
-            st.markdown(label, width="stretch")
-            st.markdown(f":gray[{count / total:.0%}]", width="content")
-        st.progress(count / total)
+    else:
+        total = sum(counts.values())
+        top = counts.most_common(4)
+        other = total - sum(count for _, count in top)
+        rows = [(label_for(key), count) for key, count in top] + ([("Others", other)] if other else [])
+        shares = pd.DataFrame({
+            "type": [f"{count / total:.0%}   {label}" for label, count in rows],
+            "reports": [count for _, count in rows],
+        })
+        st.echarts_chart(
+            {
+                "color": [HEX["teal"], HEX["blue"], HEX["violet"], HEX["amber"], HEX["gray"]],
+                "tooltip": {"trigger": "item"},
+                "title": {"text": str(total), "subtext": "threats", "left": "27%", "top": "37%",
+                          "textAlign": "center", "textStyle": {"fontSize": 26, "fontWeight": 700},
+                          "subtextStyle": {"color": HEX["gray"]}},
+                "legend": {"orient": "vertical", "left": "54%", "top": "middle", "icon": "circle",
+                           "itemGap": 16, "textStyle": {"fontSize": 13, "width": 150, "overflow": "truncate"}},
+                "dataset": {"source": shares},
+                "series": [{
+                    "type": "pie", "radius": ["52%", "74%"], "center": ["27%", "50%"],
+                    "encode": {"itemName": "type", "value": "reports"},
+                    "label": {"show": False}, "padAngle": 2,
+                    "itemStyle": {"borderRadius": 4},
+                }],
+            },
+            height=240,
+            alt=f"{total} classified threats this week; most common: {rows[0][0]} ({rows[0][1] / total:.0%}).",
+        )
+
+# --- Recent activity ---------------------------------------------------------------------
+
+
+def ago(moment: datetime) -> str:
+    minutes = int((now - utc(moment)).total_seconds() // 60)
+    if minutes < 1:
+        return "just now"
+    if minutes < 60:
+        return f"{minutes} min ago"
+    if minutes < 60 * 24:
+        return f"{minutes // 60} h ago"
+    return f"{minutes // (60 * 24)} d ago"
+
+
+events = []
+flagged = next((r for r in reports if r.verdict in {"Malicious", "Suspicious"}), None)
+if flagged:
+    sender_domain = (flagged.sender or "").rsplit("@", 1)[-1].strip(" <>")
+    events.append((flagged.created_at, ":material/warning:", "red", f"{flagged.verdict} {flagged.report_type.lower()} detected",
+                   f"from {defang_url(sender_domain)}" if sender_domain else "unknown sender"))
+decided = sorted((c for c in list_payment_checks() if c.decided_at), key=lambda c: utc(c.decided_at), reverse=True)
+if decided:
+    check = decided[0]
+    good = check.decision == "Genuine change"
+    events.append((check.decided_at, ":material/check_circle:" if good else ":material/block:", "green" if good else "red",
+                   "Payment approved" if good else f"Payment {check.decision.lower()}",
+                   f"€{check.amount:,.0f}" if check.amount else check.supplier_name))
+if campaigns:
+    newest = max(campaigns, key=lambda c: utc(c.created_at))
+    events.append((newest.created_at, ":material/hub:", "blue", "New campaign detected",
+                   f"{newest.report_count} reports"))
+if incidents:
+    latest_incident = max(incidents, key=lambda i: utc(i.created_at))
+    events.append((latest_incident.created_at, ":material/troubleshoot:", "violet", "Investigation opened",
+                   f"Incident #{latest_incident.id}"))
+
+if events:
+    with st.container(border=True, key="recent_activity"):
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.subheader(":gray[:material/schedule:] Recent activity", anchor=False, width="stretch")
+            if "threat_log" in links:
+                st.page_link(links["threat_log"], label="View all", icon=":material/arrow_forward:")
+        with st.container(horizontal=True, gap="large"):
+            for number, (moment, icon, color, title, detail) in enumerate(sorted(events, key=lambda e: utc(e[0]), reverse=True)):
+                with st.container(width="stretch"), no_wrap_row(f"activity_row_{number}"):
+                    icon_tile(f"activity_{number}", icon, HEX[color], size="1.2rem")
+                    with st.container(gap=None, width="stretch"):
+                        st.markdown(f"**{title}**")
+                        st.caption(f"{detail} · {ago(moment)}")
 
 # --- Live feed + campaigns ---------------------------------------------------------------
 feed_column, campaign_column = st.columns([3, 2])

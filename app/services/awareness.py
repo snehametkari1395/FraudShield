@@ -219,6 +219,8 @@ def scam_of_the_week(now: datetime | None = None) -> dict | None:
         "departments": sorted({r.department for r in examples}),
         "example_subject": _snippet(example.subject, 120),
         "example_sender": defang_url(example.sender or "Unknown sender"),
+        "example_body": _snippet(example.raw_content, 600),
+        "risk_level": example.risk_level,
         "warning_signs": [item["title"] for item in (example.indicators or [])][:5],
         "advice": spec["advice"],
     }

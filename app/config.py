@@ -6,42 +6,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
-# The project was called PaperPilot, then SentinelDesk, before FraudShield.
-# These are the only places the old names remain, so older .env files and data
-# folders keep working.
-LEGACY_ENV = {
-    "FRAUDSHIELD_DB_URL": "PAPERPILOT_DB_URL",
-    "FRAUDSHIELD_API_KEY": "SENTINELDESK_API_KEY",
-    "FRAUDSHIELD_JWT_SECRET": "SENTINELDESK_JWT_SECRET",
-    "FRAUDSHIELD_ORG_NAME": "SENTINEL_ORG_NAME",
-    "FRAUDSHIELD_PUBLIC_URL": "SENTINEL_PUBLIC_URL",
-}
-# Data files and folders are moved to their new name once, on first start; if a
-# file is in use, the old one keeps being used until the next start.
-LEGACY_PATHS = {
-    "fraudshield.db": "paperpilot.db",
-    "fraudshield-chroma": "paperpilot-chroma",
-    "fraudshield-checkpoints.sqlite": "paperpilot-checkpoints.sqlite",
-    "fraudshield-cache": "sentinel-cache",
-}
-
-
 def _env(name: str, default: str = "") -> str:
-    """Read a setting, falling back to the name it had before the rename."""
-    value = os.getenv(name)
-    if value is None and name in LEGACY_ENV:
-        value = os.getenv(LEGACY_ENV[name])
-    return default if value is None else value
+    """Read a setting from the environment (or .env)."""
+    return os.getenv(name, default)
 
 
 def local_path(name: str) -> str:
-    """The working-directory path for one of LEGACY_PATHS, moving the old one if needed."""
-    old = LEGACY_PATHS.get(name)
-    if old and not os.path.exists(name) and os.path.exists(old):
-        try:
-            os.replace(old, name)
-        except OSError:
-            return old
+    """A data file or folder in the working directory."""
     return name
 
 

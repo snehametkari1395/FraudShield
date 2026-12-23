@@ -32,10 +32,6 @@ def _get_collection():
     data_path = Path(CHROMA_PATH)
     data_path.mkdir(parents=True, exist_ok=True)
     client = chromadb.PersistentClient(path=str(data_path))
-    # Indexes built before the rename used the old collection name; rename it once.
-    names = {getattr(item, "name", item) for item in client.list_collections()}
-    if "fraudshield_documents" not in names and "paperpilot_documents" in names:
-        client.get_collection("paperpilot_documents").modify(name="fraudshield_documents")
     return client.get_or_create_collection(
         name="fraudshield_documents",
         metadata={"hnsw:space": "cosine"},

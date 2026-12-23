@@ -2,7 +2,8 @@ import pandas as pd
 import streamlit as st
 
 from app.config import FRAUDSHIELD_PUBLIC_URL
-from app.ui.style import page_header
+from app.ui.art import PHISH_HOOK
+from app.ui.style import card_style, gradient_button, hero_banner, icon_tile, no_wrap_row, palette, pill_tabs
 from app.services.fraudshield_simulations import (
     SIMULATION_TEMPLATES,
     create_simulation,
@@ -16,32 +17,54 @@ from app.services.fraudshield_simulations import (
 
 current_user = st.session_state.authenticated_user.display_name
 
-page_header(
+colours = palette()
+blue = colours["accent"]
+hero_banner(
+    "sim_banner",
     "Phishing tests",
     "Send harmless fake phishing emails to see who clicks and who reports, then train where it's needed.",
-    ":material/phishing:",
+    art=PHISH_HOOK,
 )
 
-new_tab, results_tab = st.tabs(["New test", "Tests and results"])
+new_tab, results_tab = st.tabs([":material/add: New test", ":material/bar_chart: Tests and results"], key="sim_tabs")
+pill_tabs("sim_tabs")
+
+
+def summary_row(key: str, icon: str, colour: str, label: str, value: str) -> None:
+    with no_wrap_row(key):
+        icon_tile(f"{key}_icon", icon, colour, size="1.4rem")
+        with st.container(gap=None):
+            st.caption(f"**{label}**")
+            st.markdown(value)
+
 
 with new_tab:
-    template_key = st.selectbox(
-        "Template",
-        list(SIMULATION_TEMPLATES),
-        format_func=lambda key: SIMULATION_TEMPLATES[key]["label"],
-    )
-    template = SIMULATION_TEMPLATES[template_key]
-    with st.expander("Preview the email", icon=":material/mail:"):
-        st.markdown(f"**From:** {template['sender']}  \n**Subject:** {template['subject'].format(name='Alex')}")
-        st.code(template["body"].format(name="Alex", link=f"{FRAUDSHIELD_PUBLIC_URL}/simulation/…"), language=None, wrap_lines=True)
-        st.markdown("**Warning signs staff should spot**")
-        for flag in template["red_flags"]:
-            st.markdown(f"- {flag}")
-
-    with st.form("new_simulation"):
+    form_side, summary_side = st.columns([7, 3], gap="medium")
+    with form_side, st.container(border=True, key="sim_form", height="stretch"):
+        card_style("sim_form", colours["blue"])
+        with no_wrap_row("sim_template_row"):
+            icon_tile("sim_template_icon", ":material/description:", colours["blue"], size="1.3rem")
+            st.markdown("**Template**", width="content")
+            template_key = st.selectbox(
+                "Template",
+                list(SIMULATION_TEMPLATES),
+                format_func=lambda key: SIMULATION_TEMPLATES[key]["label"],
+                label_visibility="collapsed",
+                width="stretch",
+            )
+            template = SIMULATION_TEMPLATES[template_key]
+            with st.popover("Preview the email", icon=":material/visibility:"):
+                st.markdown(f"**From:** {template['sender']}  \n**Subject:** {template['subject'].format(name='Alex')}")
+                st.code(template["body"].format(name="Alex", link=f"{FRAUDSHIELD_PUBLIC_URL}/simulation/…"), language=None, wrap_lines=True)
+                st.markdown("**Warning signs staff should spot**")
+                for flag in template["red_flags"]:
+                    st.markdown(f"- {flag}")
         name = st.text_input("Test name", placeholder="e.g. December password test, Ward 3")
-        st.markdown("**People to include**")
-        st.caption("Type or paste rows from a spreadsheet: name, email and department.")
+        with no_wrap_row("sim_people_row"):
+            icon_tile("sim_people_icon", ":material/group:", colours["blue"], size="1.3rem")
+            with st.container(gap=None):
+                st.markdown("**People to include**")
+                st.caption("Type or paste rows from a spreadsheet: name, email and department.")
         people = st.data_editor(
             pd.DataFrame({"name": [""] * 3, "email": [""] * 3, "department": [""] * 3}),
             num_rows="dynamic",
@@ -54,7 +77,20 @@ with new_tab:
             },
             key="simulation_people",
         )
-        if st.form_submit_button("Create test", type="primary", icon=":material/add:"):
+
+    named = int(people["name"].fillna("").astype(str).str.strip().ne("").sum())
+    with summary_side, st.container(border=True, key="sim_summary", height="stretch"):
+        card_style("sim_summary", colours["violet"])
+        st.subheader("Test configuration", anchor=False)
+        summary_row("sim_sum_template", ":material/verified_user:", colours["teal"], "Template", template["label"])
+        summary_row("sim_sum_people", ":material/group:", colours["blue"], "Recipients",
+                    f"{named} {'person' if named == 1 else 'people'}")
+        summary_row("sim_sum_next", ":material/send:", colours["violet"], "After you create it",
+                    "Saved as a draft. Launch it from **Tests and results**.")
+        st.space("stretch")
+        gradient_button("sim_create")
+        if st.button("Create test", key="sim_create", icon=":material/arrow_forward:", icon_position="right",
+                     width="stretch"):
             try:
                 simulation = create_simulation(
                     name,

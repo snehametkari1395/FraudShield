@@ -70,12 +70,11 @@ def add_supplier_dialog():
                 st.error(str(error))
 
 
-with st.container(horizontal=True, vertical_alignment="center"):
-    with st.container(width="stretch", gap=None):
-        page_header(
-            "Fraud & payments",
-            "Every invoice is checked against the bank details we already know for that supplier.",
-        )
+with page_header(
+    "Fraud & payments",
+    "Every invoice is checked against the bank details we already know for that supplier.",
+    actions=True,
+):
     if st.button("Add supplier", icon=":material/add:"):
         add_supplier_dialog()
     if st.button("Check an invoice", type="primary", icon=":material/fact_check:"):

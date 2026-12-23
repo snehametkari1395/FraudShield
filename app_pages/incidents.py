@@ -6,7 +6,7 @@ import streamlit as st
 
 from app.services.nis2 import draft_nis2_report, nis2_deadlines
 from app.ui.admin_panels import approval_queue, pending_approvals
-from app.ui.style import page_header, palette
+from app.ui.style import page_header, palette, pill_tabs
 from app.services.auth import list_users
 from app.services.fraudshield import (
     create_incident,
@@ -204,7 +204,8 @@ def incident_queue() -> None:
                 args=(incident.id, action_index, "Rejected"),
             )
     with right:
-        response_tab, timeline_tab, nis2_tab = st.tabs(["Response", "Timeline", "NIS2 draft"])
+        response_tab, timeline_tab, nis2_tab = st.tabs(["Response", "Timeline", "NIS2 draft"], key="inc_detail_tabs")
+        pill_tabs("inc_detail_tabs")
     with response_tab:
         st.markdown(f"**Summary**  \n{incident.summary}")
         tasks = incident.tasks or []
@@ -309,7 +310,8 @@ def incident_queue() -> None:
 
 seed_playbooks()
 waiting = len(pending_approvals())
-tabs = st.tabs(["Incident queue", f"Approval queue ({waiting})", "Create incident", "Playbooks"])
+tabs = st.tabs(["Incident queue", f"Approval queue ({waiting})", "Create incident", "Playbooks"], key="inc_tabs")
+pill_tabs("inc_tabs")
 
 with tabs[0]:
     incident_queue()

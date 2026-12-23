@@ -6,11 +6,6 @@ fraudshield.db
 fraudshield-checkpoints.sqlite
 fraudshield-cache/
 fraudshield-chroma/
-# Data files from before the FraudShield rename (moved on first start)
-paperpilot.db
-paperpilot-checkpoints.sqlite
-paperpilot-chroma/
-sentinel-cache/
 
 # Sign-in secrets (Google/Microsoft), Gmail tokens
 .streamlit/secrets.toml

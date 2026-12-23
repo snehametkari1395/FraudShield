@@ -986,6 +986,18 @@ def update_report_verdict(report_id: int, verdict: str) -> bool:
         return True
 
 
+def mark_report_investigated(report_id: int, actor: str = "") -> bool:
+    """An analyst has finished looking at a report; the verdict stays as it is."""
+    with SessionLocal() as session:
+        report = session.get(SecurityReportRecord, report_id)
+        if report is None:
+            return False
+        report.status = "Investigated"
+        session.commit()
+    add_audit_entry("report_investigated", "security_report", report_id, "Marked as investigated", actor=actor)
+    return True
+
+
 def record_analyst_feedback(
     report_id: int,
     analyst_verdict: str,

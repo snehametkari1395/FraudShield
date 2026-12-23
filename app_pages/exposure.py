@@ -1,6 +1,6 @@
 import streamlit as st
 
-from app.ui.style import page_header, palette
+from app.ui.style import card_style, hero_banner, palette
 from app.services.exposure_monitor import (
     CHECK_LABELS,
     SEVERITY_ORDER,
@@ -18,15 +18,63 @@ SEVERITY_BADGE = {
     "info": ("Info", "gray"),
 }
 
-page_header(
+hero_banner(
+    "exp_hero",
     "Exposure monitor",
     "Find your organisation's weak spots before attackers do, using public information only.",
-    ":material/radar:",
+    icon=":material/policy:",
 )
+
+colours = palette()
+dark = st.context.theme.type != "light"
+blue, teal = colours["blue"], colours["teal"]
+# The look of the mockup (asked for explicitly); only this page's keyed containers are styled.
+st.html(f"""<style>
+.st-key-exp_panel [data-testid="stExpander"] details {{ border-radius: 14px; border-color: {blue}55; }}
+.st-key-exp_panel [data-testid="stExpander"] summary p {{ font-size: 1.15rem; font-weight: 700; }}
+.st-key-exp_panel [data-testid="stExpander"] summary [data-testid="stIconMaterial"] {{ color: {blue}; font-size: 1.6rem; }}
+.st-key-exp_panel [data-testid="stWidgetLabel"] p {{ font-size: 1.05rem; font-weight: 600; }}
+.st-key-exp_panel [data-baseweb="select"] > div {{ border-radius: 12px; min-height: 3rem; border-color: {blue}55; }}
+.st-key-exp_scan button {{ min-height: 3.1rem; padding: 0 1.8rem; border-radius: 12px; }}
+.st-key-exp_scan button p {{ font-size: 1.15rem; font-weight: 700; }}
+.exp-empty {{ position: relative; overflow: hidden; display: flex; align-items: center; gap: 1.6rem;
+    padding: 1.2rem 1.6rem; border-radius: 14px; border: 1px solid {blue}55;
+    background: radial-gradient(50% 160% at 90% 50%, {teal}{"26" if dark else "1a"} 0%, transparent 60%),
+                linear-gradient(100deg, {blue}{"1f" if dark else "0f"} 0%, transparent 70%); }}
+.exp-ring {{ flex: 0 0 auto; width: 5.4rem; height: 5.4rem; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; background: {teal}1f; box-shadow: 0 0 24px {teal}40; }}
+.exp-ring span {{ font-family: "Material Symbols Rounded"; font-size: 3.6rem; line-height: 1; color: {teal}; }}
+.exp-divider {{ flex: 0 0 2px; align-self: stretch; background: {teal}99; border-radius: 2px; }}
+.exp-empty-title {{ font-size: 1.7rem; font-weight: 800; color: {teal}; line-height: 1.2; }}
+.exp-empty-text {{ margin-top: .3rem; font-size: 1.05rem; }}
+.exp-empty-text b {{ color: {blue}; font-weight: 600; }}
+.exp-mark {{ margin-left: auto; flex: 0 0 auto; position: relative; padding: 0 1.5rem; }}
+.exp-mark::before {{ content: ""; position: absolute; inset: 30% -10% 30% -60%;
+    background: repeating-linear-gradient(180deg, {teal}66 0 2px, transparent 2px 9px);
+    -webkit-mask: linear-gradient(90deg, transparent, #000 40%, #000 60%, transparent);
+    mask: linear-gradient(90deg, transparent, #000 40%, #000 60%, transparent); }}
+.exp-mark span {{ position: relative; font-family: "Material Symbols Rounded"; font-size: 4.6rem; line-height: 1;
+    color: {teal}; text-shadow: 0 0 18px {teal}88; }}
+</style>""")
+
+
+def empty_state(title: str, text: str) -> None:
+    """The "nothing yet" card of the mockup: a tick in a ring, the message, a glowing shield."""
+    st.html(
+        '<div class="exp-empty"><div class="exp-ring"><span>check_circle</span></div>'
+        f'<div class="exp-divider"></div><div><div class="exp-empty-title">{title}</div>'
+        f'<div class="exp-empty-text">{text}</div></div>'
+        '<div class="exp-mark"><span>verified_user</span></div></div>'
+    )
+
+
+panel = st.container(border=True, key="exp_panel")
+panel.__enter__()
+card_style("exp_panel", blue)
 
 targets = list_targets()
 
-with st.expander("Domains to watch", icon=":material/domain:", expanded=not targets):
+with st.expander("Domains to watch", icon=":material/travel_explore:", expanded=not targets):
     with st.form("exposure_target", clear_on_submit=True):
         domain = st.text_input("Domain", placeholder="hospital-berlin.de")
         software = st.text_area(
@@ -54,11 +102,13 @@ with st.expander("Domains to watch", icon=":material/domain:", expanded=not targ
     )
 
 if not targets:
-    st.info("Add your organisation's domain above to start.")
+    empty_state("No domains yet.", "Open <b>Domains to watch</b> above and add your organisation's domain to start.")
     st.stop()
 
-selected = st.selectbox("Domain", targets, format_func=lambda item: item.domain)
-if st.button("Scan now", type="primary", icon=":material/radar:"):
+selected = st.selectbox("Domain", targets, format_func=lambda item: f"🌐  {item.domain}")
+with st.container(key="exp_scan", width="content"):
+    scan_now = st.button("Scan now", type="primary", icon=":material/radar:")
+if scan_now:
     with st.status(f"Scanning {selected.domain}…", expanded=True) as status:
         for event in stream_exposure_scan(selected.domain, selected.software):
             if event["type"] == "step":
@@ -68,8 +118,9 @@ if st.button("Scan now", type="primary", icon=":material/radar:"):
 
 scans = list_scans(selected.domain)
 if not scans:
-    st.info("No scans yet. Press **Scan now**.")
+    empty_state("No scans yet.", "Press <b>Scan now</b> to check the domain for exposure.")
     st.stop()
+panel.__exit__(None, None, None)
 
 latest = scans[0]
 previous = scans[1] if len(scans) > 1 else None

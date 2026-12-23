@@ -22,8 +22,8 @@ from sqlalchemy import Date, DateTime, LargeBinary, delete, insert, select, text
 from app.db import ACTIVE_DATABASE_URL, engine
 
 HEADER = b"FRAUDSHIELD-BACKUP-V2\n"
-# Raw SQLite-file packages from before the rename (PaperPilot was the first name).
-LEGACY_HEADERS = (b"PAPERPILOT-BACKUP-V1\n", b"FRAUDSHIELD-BACKUP-V1\n")
+# Older backups were a raw, encrypted SQLite file.
+LEGACY_HEADERS = (b"FRAUDSHIELD-BACKUP-V1\n",)
 
 
 def _metadata():

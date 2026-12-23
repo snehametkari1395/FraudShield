@@ -4,7 +4,7 @@ import streamlit as st
 
 from app.ui.chat_settings import current_owner
 
-from app.ui.style import page_header
+from app.ui.style import page_header, pill_tabs
 from app.services.documents import (
     create_action_draft,
     list_action_drafts,
@@ -24,7 +24,8 @@ st.info(
     icon=":material/shield:",
 )
 
-tabs = st.tabs(["Create draft", "Draft queue"])
+tabs = st.tabs(["Create draft", "Draft queue"], key="act_tabs")
+pill_tabs("act_tabs")
 
 with tabs[0]:
     documents = list_documents(owner=current_owner())

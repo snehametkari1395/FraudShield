@@ -4,7 +4,8 @@ from datetime import date
 
 import streamlit as st
 
-from app.ui.style import page_header
+from app.ui.art import LAPTOP_HOOK, MAIL_ALERT, SHIELD_ORBIT
+from app.ui.style import card_style, hero_banner, no_wrap_row, palette, pill_tabs
 from app.services.awareness import (
     build_quiz,
     department_quiz_scores,
@@ -17,15 +18,25 @@ from app.services.fraudshield_simulations import department_test_results
 DEPARTMENTS = ["Administration", "Radiology", "Nursing", "Finance", "IT", "General"]
 user = st.session_state.authenticated_user
 
-page_header(
-    "Awareness",
-    "Learn from the scams your organisation actually receives.",
-    ":material/school:",
-)
+colours = palette()
+links = st.session_state.get("page_links", {})
+hero_banner("aw_banner", "Awareness", "Learn from the scams your organisation actually receives.",
+            art=SHIELD_ORBIT, art_width=150)
 
 week_tab, quiz_tab, risk_tab, near_miss_tab = st.tabs(
-    ["Scam of the week", "Quiz", "Department risk", "Near misses"]
+    [":material/calendar_month: Scam of the week", ":material/help: Quiz",
+     ":material/groups: Department risk", ":material/warning: Near misses"],
+    key="aw_tabs",
 )
+pill_tabs("aw_tabs")
+st.html(f"""<style>
+[class*="st-key-aw_sign_"] {{ padding: 0.35rem 0.8rem !important; border-radius: 8px !important; }}
+.st-key-aw_todo {{ background: {colours['green']}1f; border: 1px solid {colours['green']}66 !important;
+    border-radius: 12px; padding: 0.7rem 1rem; }}
+.st-key-aw_art {{ border-radius: 14px !important; }}
+</style>""")
+
+RISK_BADGE = {"high": ("High risk", "red"), "medium": ("Medium risk", "orange"), "low": ("Low risk", "green")}
 
 with week_tab:
     scam = scam_of_the_week()
@@ -33,20 +44,44 @@ with week_tab:
         st.info("No scams have been reported recently. Reported messages will appear here as lessons.")
     else:
         period = "this week" if scam["days"] == 7 else "this month"
-        with st.container(border=True):
-            st.subheader(scam["label"], anchor=False)
-            st.caption(
-                f"Reported {scam['count']} time(s) {period} · "
-                f"{', '.join(scam['departments'])}"
-            )
-            st.markdown("**A real example (links disabled)**")
-            with st.container(border=True):
-                st.text(f"From: {scam['example_sender']}\nSubject: {scam['example_subject']}")
-            if scam["warning_signs"]:
-                st.markdown("**Warning signs**")
-                for sign in scam["warning_signs"]:
-                    st.markdown(f"- {sign}")
-            st.success(f"**What to do:** {scam['advice']}", icon=":material/lightbulb:")
+        with st.container(border=True, key="aw_scam"):
+            card_style("aw_scam", colours["blue"])
+            with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
+                st.image(MAIL_ALERT, width=64, alt="Envelope with a warning mark")
+                with st.container(gap=None, width="stretch"):
+                    st.subheader(scam["label"], anchor=False)
+                    st.caption(
+                        f":material/calendar_today: Reported {scam['count']} time(s) {period} "
+                        f"&nbsp;&nbsp; :material/apartment: {', '.join(scam['departments'])}"
+                    )
+                if scam["risk_level"] in RISK_BADGE:
+                    label, colour = RISK_BADGE[scam["risk_level"]]
+                    st.badge(label, icon=":material/shield:", color=colour)
+
+            lesson, picture = st.columns([5, 2], gap="medium")
+            with lesson:
+                st.markdown(f":blue[:material/link:] **A real example (links disabled)**")
+                with st.container(border=True, key="aw_example"), no_wrap_row("aw_example_row"):
+                    st.text(f"From: {scam['example_sender']}\nSubject: {scam['example_subject']}", width="stretch")
+                    with st.popover("View example", icon=":material/visibility_off:"):
+                        st.caption("The message text, with links made unclickable.")
+                        st.code(scam["example_body"] or "No message text.", language=None, wrap_lines=True)
+                if scam["warning_signs"]:
+                    st.markdown(f":orange[:material/warning:] **Warning signs**")
+                    with st.container(gap="xsmall"):
+                        for number, sign in enumerate(scam["warning_signs"]):
+                            with st.container(border=True, key=f"aw_sign_{number}"):
+                                st.markdown(f":blue[:material/check_box:] &nbsp; {sign}")
+            with picture:
+                with st.container(border=True, key="aw_art", height="stretch", horizontal_alignment="center",
+                                  vertical_alignment="center"):
+                    st.image(LAPTOP_HOOK, width="stretch", alt="A laptop with a fishing hook pulling an email")
+                    st.markdown("Think before you click", text_alignment="center")
+
+            with st.container(key="aw_todo", horizontal=True, vertical_alignment="center"):
+                st.markdown(f":green[:material/lightbulb:] &nbsp; **What to do:** {scam['advice']}", width="stretch")
+                if "quick_check" in links:
+                    st.page_link(links["quick_check"], label="Check a message", icon=":material/chevron_right:")
 
 with quiz_tab:
     st.caption("5 quick questions, some built from real messages reported here. Takes about 2 minutes.")

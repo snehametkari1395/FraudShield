@@ -12,8 +12,5 @@ __pycache__/
 *.sqlite
 fraudshield-chroma/
 fraudshield-cache/
-paperpilot*
-sentinel-cache/
-archive/
 docs/
 tests/

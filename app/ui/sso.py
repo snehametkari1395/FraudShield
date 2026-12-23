@@ -37,7 +37,7 @@ def account_for_sso() -> AuthUser | None:
     return find_user_by_email(email) if email else None
 
 
-def sso_buttons() -> None:
+def sso_buttons(caption: bool = True) -> None:
     providers = sso_providers()
     if not providers:
         return
@@ -54,7 +54,8 @@ def sso_buttons() -> None:
         for key, label in providers.items():
             if st.button(f"Sign in with {label}", icon=":material/login:", key=f"sso_{key}"):
                 st.login(key)
-    st.caption("or with your FraudShield username and password:")
+    if caption:
+        st.caption("or with your FraudShield username and password:")
 
 
 def sso_logout() -> None:

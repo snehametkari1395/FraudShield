@@ -147,7 +147,7 @@ click *Load sample workspace*. The demo's data is reset whenever the app restart
 - Phishing tests with a training page and per-department results
 
 **AI assistant**
-- LangGraph agent (OpenAI or Anthropic) with 15 tools over reports,
+- LangGraph agent (Claude through OpenRouter, OpenAI or Anthropic) with 16 tools over reports,
   incidents, campaigns, playbooks, supplier checks, the security score and
   exposure findings ("what should we fix first?"), and documents
 - Human approval before any proposed action; conversation memory in
@@ -358,9 +358,6 @@ To use your own PostgreSQL server without Docker, set `POSTGRES_URL` in `.env`,
 for example `postgresql+psycopg://fraudshield:password@localhost:5432/fraudshield`.
 Tables are created on first start.
 
-Older setups keep working: settings and data files that used the project's
-earlier names (`SENTINELDESK_*`, `SENTINEL_*`, `PAPERPILOT_DB_URL`,
-`paperpilot.db`) are still read, and the files are renamed on first start.
 
 The first account you create becomes Admin; later sign-ups start as Staff.
 To try everything quickly, open the Security dashboard as Admin and click
@@ -403,7 +400,7 @@ account.
 | Medium | External-API tool | Google Safe Browsing URL reputation and RDAP domain-age tools |
 | Medium | Authentication and personalisation | Local accounts, roles, TOTP MFA, per-user feedback lessons, response style |
 | Medium | Response rating feedback loop | Helpful / Needs improvement (with comment) under each answer |
-| Medium | 5+ tools with enable/disable UI | 15 tools, toggled in Assistant → Chat tools or System settings → Tools |
+| Medium | 5+ tools with enable/disable UI | 16 tools, toggled in Assistant → Chat tools or System settings → Tools |
 | Medium | Multi-model support | OpenAI and Anthropic (Claude) providers |
 | Medium | Security guards; separate developer settings | Prompt-injection check, upload signature validation, consent gate, human approval for external actions |
 | Hard | Agentic RAG | `search_documents` reports retrieval quality; the agent reformulates and searches again when results are weak |

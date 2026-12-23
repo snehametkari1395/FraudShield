@@ -17,7 +17,7 @@ calls `verify_supplier_payment` → reads "IBAN does not match" → answers.
 | Type | Where | Why |
 |---|---|---|
 | Fixed workflow (graph) | Message investigation: 5 checks in parallel, then verdict and campaign | Same steps every time, so it's fast, cheap, testable. No AI call needed |
-| Tool-calling (ReAct) agent | Assistant, 15 tools | Questions differ, so the AI picks the tools |
+| Tool-calling (ReAct) agent | Assistant, 16 tools | Questions differ, so the AI picks the tools |
 | Human-in-the-loop | `prepare_external_action` pauses with `interrupt()` | Nothing goes out without a person approving |
 | Agentic RAG | `search_documents` rates its own results; the agent searches again if they're weak | Better answers from documents |
 

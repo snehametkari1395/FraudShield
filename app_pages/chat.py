@@ -2,7 +2,7 @@ import uuid
 
 import streamlit as st
 
-from app.ui.style import page_header
+from app.ui.style import card_style, hero_banner, palette
 from anthropic import APIError as AnthropicAPIError
 from openai import APIError, OpenAI
 from sqlalchemy.exc import SQLAlchemyError
@@ -48,11 +48,63 @@ st.session_state.setdefault("chat_thread_id", str(uuid.uuid4()))
 st.session_state.setdefault("pending_action_approval", None)
 load_chat_defaults()
 
-page_header(
+hero_banner(
+    "chat_hero",
     "Assistant",
     "Ask about security reports, incidents, campaigns, supplier payments and documents.",
-    ":material/chat:",
+    icon=":material/smart_toy:",
 )
+
+colours = palette()
+dark = st.context.theme.type != "light"
+blue, violet, teal = colours["blue"], colours["violet"], colours["teal"]
+# Rows of the mockup: an icon, a title with a subtitle under it, a chevron on the right.
+ROWS = {
+    "chat_row_prefs": ("Set your preferred style and behaviour", violet),
+    "chat_row_tools": ("Enable tools like searches and data lookups", blue),
+    "chat_row_voice": ("Speak your question instead of typing", teal),
+    "chat_row_help": ("Learn how to use the assistant effectively", blue),
+}
+row_css = "".join(
+    f""".st-key-{key} details {{ border-color: {colour}66 !important;
+        background: linear-gradient(100deg, {colour}{"2e" if dark else "14"} 0%, {colour}0a 70%); }}
+    .st-key-{key} summary [data-testid="stExpanderIcon"] {{ color: {colour}; }}
+    .st-key-{key} summary [data-testid="stMarkdownContainer"] p::after {{ content: "{subtitle}"; }}
+    """
+    for key, (subtitle, colour) in ROWS.items()
+)
+# The look of the mockup (asked for explicitly); only this page's keyed elements and its
+# chat input are styled.
+st.html(f"""<style>
+[class*="st-key-chat_row_"] details {{ border-radius: 12px !important; }}
+[class*="st-key-chat_row_"] summary {{ padding: .7rem 1rem; display: flex; align-items: center; }}
+[class*="st-key-chat_row_"] summary > span {{ flex: 1 1 auto; display: flex; align-items: center; gap: .9rem; }}
+[class*="st-key-chat_row_"] summary [data-testid="stExpanderIcon"] {{ font-size: 2.1rem; width: 2.4rem; }}
+[class*="st-key-chat_row_"] summary::after {{ content: "chevron_right"; font-family: "Material Symbols Rounded";
+    font-size: 1.9rem; margin-left: auto; transition: transform .15s; }}
+[class*="st-key-chat_row_"] details[open] summary::after {{ transform: rotate(90deg); }}
+[class*="st-key-chat_row_"] summary [data-testid="stMarkdownContainer"] p {{ font-size: 1.08rem; font-weight: 700; margin: 0; }}
+[class*="st-key-chat_row_"] summary [data-testid="stMarkdownContainer"] p::after {{ display: block;
+    font-size: .9rem; font-weight: 400; opacity: .8; margin-top: .1rem; }}
+{row_css}
+[class*="st-key-chat_suggest_"] button {{ justify-content: flex-start; border-radius: 10px; min-height: 2.6rem;
+    border-color: {blue}55; background: {blue}0f; padding: 0 1rem; }}
+[class*="st-key-chat_suggest_"] button:hover {{ border-color: {blue}; background: {blue}1f; }}
+[class*="st-key-chat_suggest_"] button [data-testid="stIconMaterial"] {{ font-size: 1.35rem; margin-right: .4rem; color: {blue}; }}
+[class*="st-key-chat_suggest_"] button > div, [class*="st-key-chat_suggest_"] button > div > span {{ justify-content: flex-start; width: 100%; }}
+.st-key-chat_suggestions {{ gap: .45rem; }}
+[data-testid="stChatInput"] {{ border: 1px solid {blue}88 !important; border-radius: 14px !important;
+    box-shadow: 0 0 22px {blue}26; }}
+[data-testid="stChatInput"] > div {{ position: relative; }}
+[data-testid="stChatInput"] textarea {{ padding-left: 2.6rem !important; }}
+[data-testid="stChatInput"]::before {{ content: "auto_awesome"; font-family: "Material Symbols Rounded";
+    position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); font-size: 1.5rem; color: {blue}; z-index: 1; }}
+[data-testid="stChatInput"] {{ position: relative; }}
+[data-testid="stChatInputSubmitButton"] {{ background: {colours["accent"]} !important; color: #fff !important;
+    border-radius: 10px !important; }}
+[data-testid="stChatInputSubmitButton"] svg, [data-testid="stChatInputSubmitButton"] span {{ color: #fff !important; fill: #fff; }}
+.st-key-chat_approval {{ border-radius: 14px !important; }}
+</style>""")
 
 provider_keys = available_providers()
 
@@ -60,9 +112,10 @@ if provider_keys:
     use_ai = st.checkbox(
         "Allow relevant local excerpts to be sent to the selected AI provider",
         value=False,
+        key="chat_use_ai",
         help="When unchecked, FraudShield only runs local keyword retrieval and displays matching excerpts.",
     )
-    with st.expander("Chat preferences", icon=":material/tune:", expanded=False):
+    with st.expander("Chat preferences", icon=":material/tune:", key="chat_row_prefs"):
         model_choices = [
             (provider, model)
             for provider in provider_keys
@@ -106,10 +159,9 @@ else:
         icon=":material/key_off:",
     )
 
-with st.expander("Chat tools", icon=":material/extension:", expanded=False):
-    tool_labels = TOOL_LABELS
+with st.expander("Chat tools", icon=":material/handyman:", key="chat_row_tools"):
     enabled = []
-    for tool_name, label in tool_labels.items():
+    for tool_name, label in TOOL_LABELS.items():
         if st.toggle(
             label,
             value=tool_name in st.session_state.chat_enabled_tools,
@@ -118,7 +170,7 @@ with st.expander("Chat tools", icon=":material/extension:", expanded=False):
             enabled.append(tool_name)
     st.session_state.chat_enabled_tools = enabled
 
-with st.expander("Voice input", icon=":material/mic:", expanded=False):
+with st.expander("Voice input", icon=":material/mic:", key="chat_row_voice"):
     if OPENAI_API_KEY:
         voice_consent = st.checkbox(
             "Send recorded audio to OpenAI for transcription",
@@ -150,12 +202,14 @@ suggestions = [
     "Summarise the open incidents",
     "Is this IBAN right for Northstar Medical Supply?",
 ]
-for suggestion in suggestions:
-    if st.button(suggestion, key=f"prompt_{suggestion}", width="stretch"):
-        st.session_state.pending_question = suggestion
-        st.rerun()
+with st.container(key="chat_suggestions"):
+    for index, suggestion in enumerate(suggestions):
+        with st.container(key=f"chat_suggest_{index}"):
+            if st.button(suggestion, key=f"prompt_{suggestion}", icon=":material/chat_bubble:", width="stretch"):
+                st.session_state.pending_question = suggestion
+                st.rerun()
 
-with st.expander("Help guide", icon=":material/help:", expanded=False):
+with st.expander("Help guide", icon=":material/help:", key="chat_row_help"):
     st.caption(
         "Ask how to use the app. The guide answers offline and never sends "
         "your question to an AI provider."
@@ -178,7 +232,8 @@ with st.expander("Help guide", icon=":material/help:", expanded=False):
 
 pending_approval = st.session_state.pending_action_approval
 if pending_approval:
-    with st.container(border=True):
+    with st.container(border=True, key="chat_approval"):
+        card_style("chat_approval", colours["amber"])
         st.subheader("External action approval", icon=":material/approval:")
         st.warning(
             "Review this proposed action. FraudShield will not send or execute it."
@@ -298,7 +353,7 @@ for message_index, message in enumerate(st.session_state.chat_messages):
             else:
                 st.caption(f"Feedback saved: {st.session_state[feedback_key]}")
 
-prompt = st.chat_input(placeholder="Ask about reports, incidents, suppliers or documents")
+prompt = st.chat_input(placeholder="Ask about reports, incidents, suppliers or documents…")
 suggested_prompt = st.session_state.pop("pending_question", None)
 active_prompt = prompt or suggested_prompt
 if active_prompt:

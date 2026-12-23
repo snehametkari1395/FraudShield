@@ -70,7 +70,7 @@ app.add_middleware(
         "http://127.0.0.1:3000",
     ],
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-FraudShield-API-Key", "X-Sentinel-API-Key"],
+    allow_headers=["Content-Type", "X-FraudShield-API-Key"],
 )
 
 
@@ -95,9 +95,8 @@ async def security_headers(request: Request, call_next):
         configured_key
         and request.method in {"POST", "PUT", "PATCH", "DELETE"}
         and request.url.path not in {"/docs", "/openapi.json"}
-        # X-Sentinel-API-Key is the header's name before the FraudShield rename.
         and not hmac.compare_digest(
-            (request.headers.get("X-FraudShield-API-Key") or request.headers.get("X-Sentinel-API-Key") or "").encode(),
+            (request.headers.get("X-FraudShield-API-Key") or "").encode(),
             configured_key.encode(),
         )
     ):

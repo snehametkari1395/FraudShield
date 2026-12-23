@@ -52,8 +52,19 @@ class TelegramClient:
         self.call("sendMessage", chat_id=chat_id, text=text[:4000], disable_web_page_preview=True)
 
 
+VERDICT_MARK = {
+    "Malicious": "🔴",
+    "Suspicious": "🟠",
+    "Needs review": "🟡",
+    "No threats found": "🟢",
+    "Phishing test": "🟢",
+}
+
+
 def answer_text(answer: dict) -> str:
-    lines = [answer["headline"], answer["message"]]
+    mark = VERDICT_MARK.get(answer.get("verdict", ""), "")
+    headline = f"{mark} {answer['headline']}".strip()
+    lines = [headline, answer["message"]]
     if answer["scam_type"]:
         lines.append(f"Looks like: {answer['scam_type']}.")
     if answer["advice"]:

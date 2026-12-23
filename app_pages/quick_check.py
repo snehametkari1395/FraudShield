@@ -17,6 +17,7 @@ from app.services.screenshot_check import (
 from app.services.second_opinion import AiDeclined, NoAiProvider, provider_available, second_opinion
 from app.services.threat_classifier import THREAT_TYPES, UNCLASSIFIED
 from app.services.usage_limits import UsageLimitError
+from app.ui.style import card_style, hero_banner, icon_tile, no_wrap_row, palette
 
 user = st.session_state.authenticated_user
 first_name = (user.display_name or user.username).split()[0]
@@ -67,20 +68,64 @@ def ai_second_opinion(report) -> None:
         st.caption(f"Written by AI ({provider}). It can be wrong; it can't change FraudShield's answer.")
 
 
-# One narrow column, centred: comfortable on a phone and on a desktop.
-with st.container(horizontal_alignment="center"), st.container(width=560):
-    st.markdown(f"## Hi {first_name} 👋")
-    st.markdown("Got a strange email or text? Check it here before you click.")
+HEX = palette()
+BLUE = HEX["accent"]
+KINDS = {"Email": ":material/mail:", "Text (SMS)": ":material/sms:", "Screenshot": ":material/image:"}
+# Blue like the rest of the app (asked for explicitly): a blue check button, the chosen type
+# filled blue, a glowing form card. Only our own keyed elements are styled.
+st.html(f"""<style>
+.st-key-quick_check_button button {{
+    background: linear-gradient(90deg, {BLUE}, #3b82f6); border: none; color: #ffffff; font-weight: 600;
+    box-shadow: 0 6px 22px {BLUE}55; min-height: 2.9rem; border-radius: 12px;
+}}
+.st-key-quick_check_button button p {{ color: #ffffff; font-size: 1.05rem; font-weight: 700; }}
+.st-key-quick_kind button {{ border-radius: 12px !important; margin-right: .45rem; padding: .45rem 1.1rem !important; }}
+.st-key-quick_kind button p {{ font-weight: 600; }}
+.st-key-quick_kind button[aria-checked="true"] {{
+    border-color: {BLUE} !important; background: {BLUE} !important;
+}}
+.st-key-quick_kind button[aria-checked="true"] p, .st-key-quick_kind button[aria-checked="true"] span {{ color: #ffffff !important; }}
+.st-key-quick_art {{ align-items: center; padding: .5rem 0 1rem 0 !important; }}
+</style>""")
 
+form_open = st.session_state.get("quick_open") or not st.session_state.get("quick_result")
+hero_banner("quick_banner", f"Hi {first_name} 👋", "Got a strange email or text? Check it here before you click.",
+            icon=":material/policy:")
+if form_open:
+    main, side = st.columns([3, 1], gap="large")
+else:  # The answer reads best in one centred column.
+    main, side = st.container(horizontal_alignment="center").container(width=720), None
+
+if side is not None:
+    with side:
+        with st.container(key="quick_art", gap="small"):
+            with no_wrap_row("quick_art_row"):
+                icon_tile("quick_art_mail", ":material/mark_email_unread:", HEX["blue"], size="2.6rem")
+                icon_tile("quick_art_shield", ":material/verified_user:", HEX["blue"], size="2.6rem")
+        card = st.container(border=True, key="quick_tip")
+        card_style("quick_tip", BLUE)
+        with card:
+            with no_wrap_row("quick_tip_head"):
+                st.markdown(":blue[:material/lightbulb:] **:blue[Pro tip]**")
+            st.markdown("Include the full message (the text, the links and who sent it) for the most accurate check.")
+            st.caption("For a picture, choose **Screenshot**: QR codes are read on this computer.")
+
+# The form sits in the wide column; on a phone the columns stack.
+with main:
     # The paste box is open straight away; after an answer it waits behind
     # "Check another message" so the answer stays in view.
-    show_form = st.session_state.get("quick_open") or not st.session_state.get("quick_result")
+    show_form = form_open
     if show_form:
-        with st.container(border=True):
-            kind = st.segmented_control("It came as", ["Email", "Text (SMS)", "Screenshot"],
-                                        default="Email", required=True)
+        form_card = st.container(border=True, key="quick_form")
+        card_style("quick_form", BLUE)
+        with form_card:
+            st.markdown("**1.  Choose the type of content**")
+            kind = st.segmented_control("It came as", list(KINDS), default="Email", required=True,
+                                        format_func=lambda option: f"{KINDS[option]} {option}",
+                                        key="quick_kind", label_visibility="collapsed")
             text, upload, consent = "", None, False
             if kind == "Screenshot":
+                st.markdown("**2.  Add the picture**")
                 upload = st.file_uploader(
                     "Add a screenshot or photo", type=["png", "jpg", "jpeg", "webp", "gif"],
                     help="A screenshot of a text, WhatsApp, email or letter, or a photo of a QR code.",
@@ -95,12 +140,16 @@ with st.container(horizontal_alignment="center"), st.container(width=560):
                 else:
                     st.caption("No AI key is set, so only QR codes in the picture can be read.")
             else:
+                st.markdown("**2.  Paste the message**")
                 text = st.text_area(
                     "Paste the message",
-                    height=180,
-                    placeholder="Copy the whole message, including who sent it, and paste it here.",
+                    height=150,
+                    max_chars=20000,
+                    placeholder="Copy the whole message, including who sent it, and paste it here...",
+                    label_visibility="collapsed",
                 )
-            if st.button("Check it", type="primary", width="stretch", icon=":material/shield:"):
+            if st.button("Check it", type="primary", width="stretch", icon=":material/shield:",
+                         key="quick_check_button"):
                 st.session_state.pop("quick_read", None)
                 message, report_type = None, "SMS" if kind == "Text (SMS)" else "Email"
                 if kind == "Screenshot":
@@ -162,15 +211,23 @@ with st.container(horizontal_alignment="center"), st.container(width=560):
 
     if show_form and not st.session_state.get("quick_result"):
         st.caption("SIGNS OF A SCAM")
+        awareness = st.session_state.get("page_links", {}).get("awareness")
         with st.container(horizontal=True):
-            for icon, title, detail in (
-                (":material/timer:", "Rush", "“Today only”, “account closes”, “pay now”."),
-                (":material/link:", "Odd link", "The web address doesn't match the company's real one."),
-                (":material/account_balance:", "New bank details", "Any change to where money goes."),
-            ):
-                with st.container(border=True, gap="xxsmall", width="stretch"):
-                    st.markdown(f"{icon} **{title}**")
-                    st.caption(detail)
+            for number, (icon, colour, title, detail) in enumerate((
+                (":material/alarm:", "red", "Rush", "“Today only”, “account closes”."),
+                (":material/link_off:", "amber", "Odd link", "The web address doesn't match the sender."),
+                (":material/account_balance:", "violet", "New bank details", "Any change to where you send money."),
+            )):
+                with st.container(border=True, width="stretch"), no_wrap_row(f"quick_sign_{number}"):
+                    icon_tile(f"quick_sign_icon_{number}", icon, HEX[colour], size="1.3rem")
+                    with st.container(gap=None, width="stretch"):
+                        st.markdown(f"**{title}**")
+                        st.caption(detail)
+                    if awareness is not None and st.button(
+                        "", icon=":material/chevron_right:", key=f"quick_sign_more_{number}", type="tertiary",
+                        help="Learn more about this sign",
+                    ):
+                        st.switch_page(awareness)
 
     verdict = st.session_state.get("quick_result")
     if verdict:

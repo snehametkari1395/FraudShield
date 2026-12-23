@@ -9,7 +9,7 @@ import streamlit as st
 from app.services.production_adapters import adapter_statuses
 from app.services.fraudshield import add_threat_indicator, list_threat_indicators
 from app.services.threat_graph import KIND_LABEL, build_threat_graph, campaign_timeline
-from app.ui.style import page_header, palette
+from app.ui.style import page_header, palette, pill_tabs
 
 COLOURS = palette()
 KIND_COLOUR = {
@@ -172,7 +172,8 @@ with detail_column, st.container(border=True, height="stretch"):
                 st.rerun()
 
 # --- Indicators and feeds -------------------------------------------------------------------
-indicator_tab, feed_tab = st.tabs(["Block list", "Threat feeds"])
+indicator_tab, feed_tab = st.tabs(["Block list", "Threat feeds"], key="ti_tabs")
+pill_tabs("ti_tabs")
 with indicator_tab:
     indicators = list_threat_indicators()
     if indicators:

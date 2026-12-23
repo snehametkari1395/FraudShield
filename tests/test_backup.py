@@ -56,7 +56,7 @@ class BackupTests(unittest.TestCase):
     def test_old_sqlite_file_backups_are_still_recognised(self):
         salt = hashlib.sha256(PASSWORD.encode()).digest()[:16]
         key = backup._key(PASSWORD, salt)
-        legacy = b"PAPERPILOT-BACKUP-V1\n" + salt + b"\n" + Fernet(key).encrypt(b"not a database")
+        legacy = b"FRAUDSHIELD-BACKUP-V1\n" + salt + b"\n" + Fernet(key).encrypt(b"not a database")
         with self.assertRaisesRegex(ValueError, "not a valid SQLite database"):
             backup.validate_database_backup(legacy, PASSWORD)
         self.assertTrue(base64.urlsafe_b64decode(key))
