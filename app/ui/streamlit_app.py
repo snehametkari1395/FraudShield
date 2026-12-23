@@ -8,17 +8,18 @@ PAGE_ROOT = os.path.join("..", "..", "app_pages")
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from app.db import initialize_database
 from app.config import ORGANISATION_NAME
 from app.services.auth import admin_exists, authenticate_user, list_users, register_user
 from app.ui.sso import account_for_sso, sso_buttons, sso_logout
+from app.ui.startup import preload_assistant, prepare_database
 
 st.set_page_config(
     page_title="FraudShield",
     page_icon=":material/security:",
     layout="wide",
 )
-initialize_database()
+prepare_database()
+preload_assistant()
 # logo.svg follows the computer's light/dark setting itself (Streamlit can report the
 # wrong theme on a first visit, which made the logo text unreadable).
 # Signed-out pages show their own large brand, so the small logo would repeat it.
